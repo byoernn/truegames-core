@@ -316,6 +316,9 @@ test('Zweiter Faktor: TOTP einrichten, zweiter Schritt bei der Anmeldung, Wieder
   // Frisch angemeldet (ohne Faktor): Einrichten erlaubt
   const setup = await (await form(b, '/konto/totp-start', `csrf=${encodeURIComponent(csrfOf(page))}`)).text();
   assert.match(setup, /<svg class="qr"/);
+  assert.match(setup, /href="otpauth:\/\/totp\/TrueGames%3AKonto\?secret=/);
+  assert.match(setup, /data-intent="intent:\/\/totp\/[^"]*scheme=otpauth;S\.browser_fallback_url=http%3A%2F%2Fid\.test%2Fhilfe%2Fauthenticator;end"/);
+  assert.match(await (await b.go('/hilfe/authenticator')).text(), /Authenticator/);
   const secret = setup.match(/<p class="code">([A-Z2-7 ]+)<\/p>/)[1].replace(/ /g, '');
   const token = setup.match(/name="token" value="([^"]+)"/)[1];
   const csrf = csrfOf(setup);

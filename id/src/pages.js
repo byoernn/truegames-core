@@ -103,12 +103,17 @@ ${factorBlock(lang, { passkeys, codes, mode: 'confirm', csrf, action: '/konto/be
 <a class="btn" href="/konto">${esc(tr(lang, 'backAccount'))}</a>`, { script: true });
 }
 
-export function totpSetupPage(lang, { csrf, token, secret, uri, qr, error }) {
+export function totpSetupPage(lang, { csrf, token, secret, uri, qr, error, origin = '' }) {
   const grouped = secret.match(/.{1,4}/g).join(' ');
+  // Android (Chrome und Chromium-Browser): intent:// mit Ersatzseite, falls keine Authenticator-App den Link annimmt.
+  const rest = uri.slice('otpauth://'.length);
+  const intent = `intent://${rest}#Intent;scheme=otpauth;S.browser_fallback_url=${encodeURIComponent(`${origin}/hilfe/authenticator`)};end`;
   return page(lang, tr(lang, 'totpTitle'), `<h1>${esc(tr(lang, 'totpTitle'))}</h1>
 <p>${esc(tr(lang, 'totpIntro'))}</p>
+<div class="totp-pick">
+<p class="totp-open"><a class="btn primary" href="${esc(uri)}" data-intent="${esc(intent)}" id="totp-open">${esc(tr(lang, 'totpOpen'))}</a></p>
 <div class="qrbox">${qr}</div>
-<p><a class="btn" href="${esc(uri)}">${esc(tr(lang, 'totpOpen'))}</a></p>
+</div>
 <p class="muted">${esc(tr(lang, 'totpManual'))}</p><p class="code">${esc(grouped)}</p>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/konto/totp-confirm" class="stack"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="token" value="${esc(token)}">
@@ -191,7 +196,7 @@ main{max-width:30rem;margin:0 auto;padding:24px 16px}h1{font-size:1.6rem;margin:
 .btn.small{display:inline-block;padding:4px 10px;font-size:.9rem}.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--bg)}.btn.danger{border-color:var(--danger);color:var(--danger)}
 .muted{color:var(--muted)}.error{color:var(--danger)}.warn{color:var(--danger);font-weight:600}ul{padding-left:1.2rem}li{margin:6px 0}li form{display:inline}
 input{font:inherit;padding:8px;border:2px solid var(--line);border-radius:8px;background:transparent;color:inherit;width:100%;text-transform:uppercase;letter-spacing:.1em}
-label{display:flex;flex-direction:column;gap:6px}input.plain{text-transform:none}.qrbox{max-width:16rem;margin:8px auto}.qr{width:100%;height:auto;display:block}.code{font-family:ui-monospace,monospace;font-size:1.1rem;letter-spacing:.08em}.codes{columns:2;list-style:none;padding:0}footer{margin-top:2rem;font-size:.9rem}footer a{color:var(--muted)}`;
+label{display:flex;flex-direction:column;gap:6px}input.plain{text-transform:none}.totp-pick{display:flex;flex-direction:column}.totp-open{order:2}.qrbox{order:1;max-width:16rem;margin:8px auto}@media (pointer:coarse){.totp-open{order:1}.qrbox{order:2}}.qr{width:100%;height:auto;display:block}.code{font-family:ui-monospace,monospace;font-size:1.1rem;letter-spacing:.08em}.codes{columns:2;list-style:none;padding:0}footer{margin-top:2rem;font-size:.9rem}footer a{color:var(--muted)}`;
 
 // Skript der Seiten: Passkey-Abläufe und Bestätigung beim Löschen.
 export const ID_JS = `const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
@@ -250,6 +255,8 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
     }
   });
 }
+const totpOpen = document.getElementById('totp-open');
+if (totpOpen && /Android/i.test(navigator.userAgent) && totpOpen.dataset.intent) totpOpen.href = totpOpen.dataset.intent;
 for (const form of document.querySelectorAll('form[data-confirm]')) {
   form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
 }`;

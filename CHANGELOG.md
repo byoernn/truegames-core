@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.1 – 22.12.2026
+
+- `truegames-id`, Authenticator-App einrichten: Auf Touch-Geräten steht der Knopf „In der Authenticator-App öffnen“ vor dem QR-Code, am Computer der QR-Code zuerst. Auf Android öffnet der Knopf einen `intent://`-Link mit Ersatzseite `/hilfe/authenticator`, falls keine App den Link annimmt.
+
 ## 0.7.0 – 22.12.2026
 
 `truegames-id`: zweiter Faktor und Bestätigung für heikle Aktionen (E22).

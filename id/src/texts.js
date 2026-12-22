@@ -89,6 +89,8 @@ export const TEXTS = {
     recoveryTitle: "Wiederherstellungscodes",
     recoveryIntro: "Mit diesen Codes kommst du in dein Konto, wenn Passkey und Authenticator-App fehlen. Jeder Code gilt einmal.",
     recoveryWarn: "Speichere sie jetzt sicher, zum Beispiel im Passwortmanager. TrueGames zeigt sie nicht noch einmal.",
+    totpHelpTitle: 'Keine Authenticator-App gefunden',
+    totpHelp: 'Auf diesem Gerät hat keine App den Link angenommen. Installiere eine Authenticator-App, zum Beispiel Aegis, 2FAS oder Google Authenticator. Gehe dann zurück und tippe noch einmal auf den Knopf, oder gib den Schlüssel in der App von Hand ein.',
     recoveryDone: "Ich habe die Codes gespeichert",
   },
   en: {
@@ -180,6 +182,8 @@ export const TEXTS = {
     recoveryTitle: "Recovery codes",
     recoveryIntro: "These codes let you into your account if your passkey and authenticator app are missing. Each code works once.",
     recoveryWarn: "Store them safely now, for example in your password manager. TrueGames does not show them again.",
+    totpHelpTitle: 'No authenticator app found',
+    totpHelp: 'No app on this device accepted the link. Install an authenticator app, for example Aegis, 2FAS or Google Authenticator. Then go back and tap the button again, or enter the key in the app by hand.',
     recoveryDone: "I have saved the codes",
   },
 };

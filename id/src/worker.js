@@ -11,7 +11,7 @@ import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.7.0';
+export const ID_VERSION = '0.7.1';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -368,7 +368,7 @@ async function routeAccount(req, env, c, lang) {
       const secret = newTotpSecret();
       const token = await sign(c.secret, 'totp-setup', { acc: s.acc, secret, exp: Date.now() + 15 * 60e3 });
       const uri = otpauthUri(secret, sum.name || 'Konto');
-      return html(totpSetupPage(lang, { csrf: await csrfFor(c, s), token, secret, uri, qr: qrSvg(uri) }));
+      return html(totpSetupPage(lang, { csrf: await csrfFor(c, s), token, secret, uri, qr: qrSvg(uri), origin: origin(req) }));
     }
     case '/konto/totp-confirm': {
       const t = await verify(c.secret, 'totp-setup', String(form.get('token') || ''));
@@ -376,7 +376,7 @@ async function routeAccount(req, env, c, lang) {
       const step = await verifyTotp(t.secret, form.get('code'));
       if (step === null) {
         const uri = otpauthUri(t.secret, sum.name || 'Konto');
-        return html(totpSetupPage(lang, { csrf: await csrfFor(c, s), token: String(form.get('token')), secret: t.secret, uri, qr: qrSvg(uri), error: tr(lang, 'codeWrong') }), 400);
+        return html(totpSetupPage(lang, { csrf: await csrfFor(c, s), token: String(form.get('token')), secret: t.secret, uri, qr: qrSvg(uri), error: tr(lang, 'codeWrong'), origin: origin(req) }), 400);
       }
       await a.setTotp(await seal(c.secret, { s: t.secret }));
       await a.totpUsed(step);
@@ -589,6 +589,7 @@ export function createIdWorker({ fetchImpl } = {}) {
           const code = url.searchParams.get('code') || '';
           return /^[\w-]{8,64}$/.test(code) ? html(githubSetupDone(lang, code)) : new Response('not found', { status: 404 });
         }
+        if (p === '/hilfe/authenticator') return html(messagePage(lang, tr(lang, 'totpHelpTitle'), tr(lang, 'totpHelp')));
         if (p === '/datenschutz') return html(messagePage(lang, tr(lang, 'privacy'), tr(lang, 'privacyText')));
         let m = p.match(/^\/start\/(\w+)$/);
         if (m) return await routeStart(req, env, c, m[1]);
