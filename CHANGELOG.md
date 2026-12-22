@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.6 – 22.12.2026
+
+- `truegames-id`: Scheitert ein Passkey, meldet die Seite technische Angaben an `POST /passkey/report` (Fehlername, Meldung, ob das Gerät einen Plattform-Authenticator hat, Fähigkeiten des Browsers, User-Agent). Der Worker schreibt sie nur in die Logausgabe für `wrangler tail`, ohne Konto- oder IP-Bezug. Zur Fehlersuche bei Passkeys auf Android.
+
 ## 0.5.5 – 22.12.2026
 
 - `truegames-id`: `/id.js` und `/id.css` tragen eine Kennung aus ihrem Inhalt (`?v=…`). Neue Versionen kommen sofort an; vorher hielt der Browser die alten bis zu einer Stunde.

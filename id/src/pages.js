@@ -173,8 +173,15 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
         err.textContent = e.name === 'NotAllowedError' || e.name === 'AbortError' ? d.cancel : e.name === 'InvalidStateError' ? d.exists : e.server ? d.server.replace('{code}', e.message) : d.server.replace('{code}', e.name || 'error');
         // Technische Angabe für die Fehlersuche (Fehlername des Browsers, ohne persönliche Daten)
         if (!e.server && e.name) err.textContent += ' [' + e.name + (e.message ? ': ' + String(e.message).slice(0, 120) : '') + ']';
-        err.hidden = false;
       }
+      // Fehlerbericht für die Fehlersuche: nur technische Angaben, kein Konto, kein Schlüssel
+      try {
+        const P = window.PublicKeyCredential;
+        const uvpaa = P && P.isUserVerifyingPlatformAuthenticatorAvailable ? await P.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => 'err') : 'none';
+        const caps = P && P.getClientCapabilities ? await P.getClientCapabilities().catch(() => null) : null;
+        fetch('/passkey/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode, name: e.name || '', message: String(e.message || '').slice(0, 200), server: !!e.server, uvpaa, caps, ua: navigator.userAgent.slice(0, 200) }) }).catch(() => {});
+      } catch { /* egal */ }
+      if (err) err.hidden = false;
     }
   });
 }

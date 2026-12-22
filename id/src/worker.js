@@ -10,7 +10,7 @@ import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.5.5';
+export const ID_VERSION = '0.5.6';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -430,6 +430,12 @@ export function createIdWorker({ fetchImpl } = {}) {
         if (m) return await routeStart(req, env, c, m[1]);
         m = p.match(/^\/cb\/(\w+)$/);
         if (m) return await routeCallback(req, env, c, m[1], fetchImpl || fetch);
+        if (p === '/passkey/report' && req.method === 'POST') {
+          // Nur Logausgabe für die Fehlersuche (wrangler tail); begrenzt und ohne Konto- oder IP-Bezug.
+          const t = (await req.text()).slice(0, 2000);
+          console.log('passkey_report', t);
+          return new Response(null, { status: 204 });
+        }
         if (p === '/passkey/options' && req.method === 'POST') return await routePasskeyOptions(req, env, c);
         if (p === '/passkey/finish' && req.method === 'POST') return await routePasskeyFinish(req, env, c);
         if (p === '/konto' || p.startsWith('/konto/')) return await routeAccount(req, env, c, lang);
