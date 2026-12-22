@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.5.0 – 22.12.2026
+
+- Benutzername (Entscheidung des Inhabers, E19): `truegames-id` speichert optional einen selbst gewählten Namen (Kontoseite, 1 bis 16 Zeichen, Namensfilter des Kerns). `IdService` liefert ihn als `name`.
+- Spiel-Worker: `exchange`, `device/poll` und `refresh` geben `name` weiter. `refresh` mit `fresh: true` prüft sofort bei `truegames-id`.
+- Client: `auth.user()` liefert `{ pid, name }`. `auth.refresh({ force: true })` holt den aktuellen Namen.
+- Datenschutztext von `truegames-id` angepasst. Doppelte Nummern der Entscheidungen korrigiert (jetzt E17, E18).
+
 ## 0.4.4 – 22.12.2026
 
 - `truegames-id`: Genauere Passkey-Fehler. Abbruch oder kein Passkey auf dem Gerät, Passkey schon vorhanden und Serverfehler mit Code haben je eine eigene Meldung.

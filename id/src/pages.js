@@ -29,7 +29,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 <p class="muted">${esc(tr(lang, 'privacyShort'))}</p>`, { script: true });
 }
 
-export function accountPage(lang, { summary, providers, flow, csrf }) {
+export function accountPage(lang, { summary, providers, flow, csrf, error, ok }) {
   const d = (ms) => new Date(ms).toISOString().slice(0, 10);
   const total = summary.logins.length + summary.passkeys.length;
   const form = (action, label, extra = '', cls = 'btn small') => `<form method="post" action="${action}"><input type="hidden" name="csrf" value="${esc(csrf)}">${extra}<button class="${cls}" type="submit">${esc(label)}</button></form>`;
@@ -40,6 +40,11 @@ export function accountPage(lang, { summary, providers, flow, csrf }) {
   return page(lang, tr(lang, 'account'), `
 <h1>${esc(tr(lang, 'account'))}</h1>
 <p class="muted">${esc(tr(lang, 'created', { date: d(summary.created) }))}</p>
+<h2>${esc(tr(lang, 'username'))}</h2>
+<form method="post" action="/konto/name" class="stack"><input type="hidden" name="csrf" value="${esc(csrf)}">
+<label>${esc(tr(lang, 'usernameHint'))}<input name="name" maxlength="16" autocomplete="nickname" value="${esc(summary.name || '')}"></label>
+<button class="btn small" type="submit">${esc(tr(lang, 'save'))}</button></form>
+${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}${ok ? `<p class="muted" role="status">${esc(ok)}</p>` : ''}
 <h2>${esc(tr(lang, 'logins'))}</h2><ul>${logins}</ul>
 <h2>${esc(tr(lang, 'passkeys'))}</h2><ul>${keys}</ul>
 <h2>${esc(tr(lang, 'addLogin'))}</h2>

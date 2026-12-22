@@ -7,7 +7,7 @@
 //   POST /api/v1/auth/exchange    { code, verifier } → { token, pid, exp }
 //   POST /api/v1/auth/device      → { deviceCode, userCode, url, interval, expiresIn }
 //   POST /api/v1/auth/device/poll { deviceCode } → { status } oder { status: 'ok', token, pid, exp }
-//   POST /api/v1/auth/refresh     { token } → { token, pid, exp }
+//   POST /api/v1/auth/refresh     { token, fresh? } → { token, pid, exp, name? } (fresh: Konto sofort bei truegames-id prüfen, liefert den Benutzernamen)
 //   GET  /api/v1/me/games         (Bearer-Token) → { games: [{ code, seats, at }] }
 import { isCode, randomCode, sha256 } from '../shared/protocol.js';
 import { CORE_VERSION } from '../shared/engine.js';
@@ -113,7 +113,9 @@ async function sessionFrom(request, env) {
 async function issue(env, grant, now = Date.now(), chk = now) {
   const exp = now + SESSION_MS;
   const token = await sign(env.SESSION_SECRET, 'session', { pid: grant.pid, ref: grant.ref, chk, exp });
-  return { token, pid: grant.pid, exp };
+  const out = { token, pid: grant.pid, exp };
+  if (grant.name !== undefined) out.name = grant.name; // Benutzername von truegames-id (null = keiner)
+  return out;
 }
 
 async function readJson(request) {
@@ -149,10 +151,10 @@ async function auth(request, env, parts, gate, salt, client) {
     const s = await verify(env.SESSION_SECRET, 'session', body.token);
     if (!s) return json({ error: 'login_required' }, 401);
     const now = Date.now();
-    if (now - s.chk > CHECK_MS) {
+    if (body.fresh === true || now - s.chk > CHECK_MS) {
       const c = await env.ID.check({ ref: s.ref, client });
       if (!c.ok) return json({ error: 'login_required' }, 401);
-      return json(await issue(env, s, now));
+      return json(await issue(env, { ...s, name: c.name ?? null }, now));
     }
     return json(await issue(env, s, now, s.chk));
   }

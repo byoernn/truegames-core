@@ -1,7 +1,7 @@
 // Durable Objects von truegames-id. Aufruf per RPC (stub.methode()).
 import { DurableObject } from 'cloudflare:workers';
 
-/** Ein Konto: Login-Hashes, Passkeys, Zeitpunkte, Epoche für „überall abmelden“. Sonst nichts. */
+/** Ein Konto: Login-Hashes, Passkeys, Zeitpunkte, Epoche für „überall abmelden“, optional ein Benutzername. Sonst nichts. */
 export class Account extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -38,11 +38,24 @@ export class Account extends DurableObject {
   }
   async usedPasskey(credId, signCount) { if (!this.#meta()) return null; this.sql.exec('UPDATE passkeys SET sign_count = ?, last_used = ? WHERE cred_id = ?', signCount, Date.now(), credId); }
   async removePasskey(credId) { if (!this.#meta()) return null; this.sql.exec('DELETE FROM passkeys WHERE cred_id = ?', credId); }
+  #name() {
+    if (!this.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'profile'").toArray().length) return null;
+    return this.sql.exec('SELECT name FROM profile WHERE id = 1').toArray()[0]?.name ?? null;
+  }
+  /** Benutzername oder null. */
+  async userName() { return this.#meta() ? this.#name() : null; } // nicht „name“: Stubs haben schon eine Eigenschaft name
+  /** Benutzername setzen (geprüft vom Aufrufer); null löscht ihn. */
+  async setName(name) {
+    if (!this.#meta()) return null;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT)');
+    this.sql.exec('INSERT OR REPLACE INTO profile (id, name) VALUES (1, ?)', name);
+    return true;
+  }
   async summary() {
     const m = this.#meta();
     if (!m) return null;
     return {
-      created: m.created, lastUsed: m.last_used, epoch: m.epoch,
+      created: m.created, lastUsed: m.last_used, epoch: m.epoch, name: this.#name(),
       logins: this.sql.exec('SELECT login, provider, added FROM logins ORDER BY added').toArray().map((r) => ({ ...r })),
       passkeys: this.sql.exec('SELECT cred_id, added, last_used FROM passkeys ORDER BY added').toArray().map((r) => ({ credId: r.cred_id, added: r.added, lastUsed: r.last_used })),
     };

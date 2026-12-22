@@ -1,5 +1,6 @@
 // Worker truegames-id: Anmeldeseiten, OAuth-Rückrufe, Passkeys, Kontoseite, Geräte-Code.
 // Spiele sprechen nur über das Service Binding (Klasse IdService, RPC) mit truegames-id.
+import { checkName } from '../../src/shared/names.js';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { sign, verify, hmacB64, randomId, pkceChallenge, b64url, utf8, fromB64url, fromUtf8, safeEqual } from '../../src/shared/crypto.js';
 import { enabledProviders, authorizeUrl, fetchSubject } from './providers.js';
@@ -9,7 +10,7 @@ import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.4.4';
+export const ID_VERSION = '0.5.0';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -239,7 +240,8 @@ async function routeAccount(req, env, c, lang) {
   }
   if (req.method === 'GET') {
     const summary = await acct(env, s.acc).summary();
-    return html(accountPage(lang, { summary, providers: Object.values(c.providers), flow: await packFlow(c, { k: 'konto' }), csrf: await csrfFor(c, s) }));
+    const note = url.searchParams.get('e') === 'bad_name' ? { error: tr(lang, 'nameBad') } : url.searchParams.get('ok') === 'name' ? { ok: tr(lang, 'nameSaved') } : {};
+    return html(accountPage(lang, { summary, providers: Object.values(c.providers), flow: await packFlow(c, { k: 'konto' }), csrf: await csrfFor(c, s), ...note }));
   }
   const form = await req.formData();
   if (!safeEqual(String(form.get('csrf') || ''), await csrfFor(c, s))) return redirect('/konto?e=csrf');
@@ -257,6 +259,14 @@ async function routeAccount(req, env, c, lang) {
       const id = String(form.get('cred') || '');
       if (total > 1) await a.removePasskey(id);
       return redirect('/konto');
+    }
+    case '/konto/name': {
+      const raw = String(form.get('name') || '').trim();
+      if (!raw) { await a.setName(null); return redirect('/konto?ok=name'); }
+      const r = checkName(raw);
+      if (r.error) return redirect('/konto?e=bad_name');
+      await a.setName(r.name);
+      return redirect('/konto?ok=name');
     }
     case '/konto/logout': return redirect('/konto?done=logout', [clear]);
     case '/konto/logout-all': await a.bumpEpoch(); return redirect('/konto?done=logout', [clear]);
@@ -318,7 +328,7 @@ export class IdService extends WorkerEntrypoint {
     const c = this.#c();
     const ep = await acct(this.env, acc).epoch();
     if (ep < 0) return null;
-    return { pid: await this.#pidFor(acc, client), ref: await seal(c.secret, { acc, client, ep }) };
+    return { pid: await this.#pidFor(acc, client), ref: await seal(c.secret, { acc, client, ep }), name: await acct(this.env, acc).userName() };
   }
   /** Einmal-Code mit PKCE einlösen. Liefert { pid, ref } oder null. */
   async token({ code, verifier, client }) {
@@ -351,8 +361,10 @@ export class IdService extends WorkerEntrypoint {
   async check({ ref, client }) {
     const r = await unseal(this.#c().secret, ref);
     if (!r || r.client !== client) return { ok: false };
-    const ep = await acct(this.env, r.acc).epoch();
-    return { ok: ep >= 0 && ep === r.ep };
+    const a = acct(this.env, r.acc);
+    const ep = await a.epoch();
+    const ok = ep >= 0 && ep === r.ep;
+    return ok ? { ok, name: await a.userName() } : { ok };
   }
 }
 

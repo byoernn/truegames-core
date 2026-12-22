@@ -201,7 +201,7 @@ Die KI zieht online im Alarm des `GameRoom`, 600 ms nach dem letzten Zug. Ein un
 1. Die Person tippt im Spiel „Anmelden“, oder sie legt eine Online-Partie an, oder sie tritt einer bei.
 2. Die Seite erzeugt `state` und ein PKCE-Paar und leitet weiter zu `truegames-id/login?client=kaesekaestchen&state=…&challenge=…`.
 3. Die Person wählt einen Anbieter oder den Passkey.
-4. `truegames-id` erhält vom Anbieter die Nutzer-ID (`sub`) und berechnet `login = HMAC(PEPPER, anbieter + ":" + sub)`. Name und E-Mail fragt `truegames-id` nicht ab.
+4. `truegames-id` erhält vom Anbieter die Nutzer-ID (`sub`) und berechnet `login = HMAC(PEPPER, anbieter + ":" + sub)`. Name und E-Mail fragt `truegames-id` nicht ab. Einen Benutzernamen (1 bis 16 Zeichen, Filter aus `src/shared/names.js`) kann die Person auf der Kontoseite selbst setzen. `IdService.token`, `poll` und `check` liefern ihn als `name` (oder `null`). Das Spiel erhält ihn bei der Anmeldung und mit `refresh({ force: true })`. Das Spiel entscheidet, wie es ihn nutzt (Anzeige oder Vorschlag pro Partie).
 5. `LoginIndex(login)` liefert das Konto. Wenn es keines gibt, legt `truegames-id` ein neues Konto mit einer zufälligen ID an.
 6. `truegames-id` leitet zurück zu `https://<spiel-host>/#/anmeldung?code=…&state=…`. Der Code gilt 60 s und nur einmal.
 7. Die Seite schickt Code und PKCE-Verifier an `POST /api/v1/auth/exchange`.
@@ -639,8 +639,6 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E7 | 22.12.2026 | Online mit Anmeldung über `truegames-id`, oder als Gast in einer Spontan-Partie | Angemeldet hängen Partien an der Person und gelten auf jedem Gerät. Als Gast spielt man spontan ohne Konto und ohne App. | Nur mit Anmeldung (zu hohe Hürde für spontane Partien); Spielerschlüssel mit Zugangslink |
 | E8 | 22.12.2026 | Eigener Anmeldedienst auf einem Worker | Kostenlos, keine Server-Wartung | Keycloak (braucht einen dauerhaft laufenden Java-Server, nicht kostenlos zu betreiben) |
 | E9 | 22.12.2026 | Passkey, Google, Microsoft, Discord, GitHub | Kostenlos; Passkey funktioniert ohne Konto bei einem Anbieter | Apple (99 USD im Jahr), Facebook (Unternehmensprüfung), BundID (nur Verwaltung, echte Identität) |
-| E11 | 22.12.2026 | Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung | Partien liegen normalerweise nicht lange offen; kein Auslagern nötig | Keine Frist für Angemeldete mit Auslagern |
-| E12 | 22.12.2026 | GitHub-Anmeldung über eine GitHub App aus einem Manifest (`/setup/github`) | Der Inhaber legt die App mit einem Klick an; Zugangsdaten holt die Session über die Manifest-Umwandlung | OAuth App von Hand anlegen |
 | E10 | 22.12.2026 | Pseudonym `pid` pro Spiel | Spiele können Personen nicht über Spiele hinweg verknüpfen | Eine Konto-ID für alle Spiele |
 | E11 | 22.12.2026 | In der TrueGames-App: Custom Tab mit App-Link, dazu Passkey in der WebView, Geräte-Code als Rückfall | Google und Microsoft sperren die Anmeldung in WebViews | Anmeldung nur in der WebView |
 | E12 | 22.12.2026 | Deutsch und Englisch ab Version 1, Server sendet nur Codes | Wunsch des Inhabers; gemischte Sprachen in einer Partie | Erst Deutsch, Englisch später |
@@ -648,6 +646,9 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E14 | 22.12.2026 | Dokumentation nach arc42 auf Deutsch mit Schreibregeln nach STE100 | Gleiches Format für alle Repos | STE100 auf Englisch |
 | E15 | 22.12.2026 | Gastsitze für Spontan-Partien | Spontan mit jemandem spielen, nur über die Website, ohne Konto und ohne App | Anmeldung für alle Online-Partien |
 | E16 | 22.12.2026 | `truegames-id` unter `truegames-id.byoernn.workers.dev`, bis eine eigene Domain feststeht | Kostenlos und stabil; App-Links und Passkeys hängen am Host | Kostenlose Domain (kann wegfallen) |
+| E17 | 22.12.2026 | Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung | Partien liegen normalerweise nicht lange offen; kein Auslagern nötig | Keine Frist für Angemeldete mit Auslagern |
+| E18 | 22.12.2026 | GitHub-Anmeldung über eine GitHub App aus einem Manifest (`/setup/github`) | Der Inhaber legt die App mit einem Klick an; Zugangsdaten holt die Session über die Manifest-Umwandlung | OAuth App von Hand anlegen |
+| E19 | 22.12.2026 | `truegames-id` speichert einen optionalen Benutzernamen und gibt ihn allen Spielen des Kontos | Bequem über alle Spiele; die Person wählt den Namen selbst. Mit Namen können Spiele Pseudonyme verknüpfen, das ist bewusst in Kauf genommen | Name pro Spiel |
 
 ## 10. Qualitätsanforderungen
 
@@ -699,7 +700,8 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | `GameRoom` | DO einer Partie |
 | `Gate` | DO für Begrenzungen und Verzeichnisse eines Spiels |
 | `truegames-id` | Anmeldedienst für alle Spiele |
-| Konto | Eintrag in `truegames-id` ohne Namen und E-Mail |
+| Konto | Eintrag in `truegames-id` ohne echten Namen und ohne E-Mail, optional mit Benutzername |
+| Benutzername | Selbst gewählter Name im Konto (1 bis 16 Zeichen, gefiltert). Spiele erhalten ihn bei der Anmeldung und entscheiden selbst, wie sie ihn nutzen |
 | Anmeldung | Verknüpfung eines Kontos mit einem Login-Anbieter oder Passkey |
 | Login-Anbieter | Google, Microsoft, Discord, GitHub |
 | Passkey | Anmeldung mit einem Schlüssel auf dem Gerät nach WebAuthn |

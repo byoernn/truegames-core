@@ -19,7 +19,7 @@ export function createAuth({
   const read = () => { try { return JSON.parse(storage?.getItem(TOKEN_KEY) || 'null'); } catch { return null; } };
   const write = (v) => {
     try { if (v) storage?.setItem(TOKEN_KEY, JSON.stringify(v)); else storage?.removeItem(TOKEN_KEY); } catch { /* voll */ }
-    for (const fn of listeners) fn(v ? { pid: v.pid } : null);
+    for (const fn of listeners) fn(v ? { pid: v.pid, name: v.name ?? null } : null);
   };
   const post = async (path, body) => {
     const r = await fetchImpl(`${base}/api/v1/auth/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
@@ -27,7 +27,12 @@ export function createAuth({
     if (!r.ok) { const e = new Error(j.error || `http_${r.status}`); e.code = j.error; e.status = r.status; throw e; }
     return j;
   };
-  const save = (j) => { write({ token: j.token, pid: j.pid, exp: j.exp, at: Date.now() }); return { pid: j.pid }; };
+  // name: Benutzername von truegames-id. Fehlt er in der Antwort, bleibt der bekannte.
+  const save = (j) => {
+    const name = j.name !== undefined ? j.name : (read()?.pid === j.pid ? read()?.name ?? null : null);
+    write({ token: j.token, pid: j.pid, name, exp: j.exp, at: Date.now() });
+    return { pid: j.pid, name };
+  };
 
   const api = {
     /** { enabled, idUrl, client }; bei Fehlern { enabled: false }. */
@@ -41,7 +46,8 @@ export function createAuth({
     },
     /** Aktuelles Token oder null (abgelaufene Tokens zählen nicht). */
     token() { const v = read(); return v && v.exp > Date.now() ? v.token : null; },
-    user() { const v = read(); return v && v.exp > Date.now() ? { pid: v.pid } : null; },
+    /** { pid, name } oder null. name: Benutzername aus truegames-id oder null. */
+    user() { const v = read(); return v && v.exp > Date.now() ? { pid: v.pid, name: v.name ?? null } : null; },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     /** Zur Anmeldeseite von truegames-id. back: Hash-Route nach der Anmeldung. app: TrueGames-App (Custom Tab). */
     async login({ back = '#/', app = false } = {}) {
@@ -87,14 +93,15 @@ export function createAuth({
       })();
       return { userCode: d.userCode, url: d.url, done, cancel: () => { stop = true; } };
     },
-    /** Token verlängern (höchstens einmal am Tag). Abgelehnt → abgemeldet. */
+    /** Token verlängern (höchstens einmal am Tag). force: sofort, mit Prüfung bei truegames-id und frischem Benutzernamen. Abgelehnt → abgemeldet. */
     async refresh({ force = false } = {}) {
       const v = read();
       if (!v) return null;
       if (v.exp <= Date.now()) { write(null); return null; }
-      if (!force && Date.now() - (v.at || 0) < REFRESH_MS) return { pid: v.pid };
-      try { return save(await post('refresh', { token: v.token })); }
-      catch (e) { if (e.status === 401) write(null); return e.status === 401 ? null : { pid: v.pid }; }
+      const known = { pid: v.pid, name: v.name ?? null };
+      if (!force && Date.now() - (v.at || 0) < REFRESH_MS) return known;
+      try { return save(await post('refresh', force ? { token: v.token, fresh: true } : { token: v.token })); }
+      catch (e) { if (e.status === 401) write(null); return e.status === 401 ? null : known; }
     },
     logout() { write(null); },
     /** Online-Partien des Kontos (alle Geräte): [{ code, seats, at }]. */

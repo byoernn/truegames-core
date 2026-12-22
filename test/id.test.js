@@ -202,7 +202,18 @@ test('Geräte-Code und Verlängern; gelöschtes Konto wird beim Verlängern abge
   const me = await d.done.finally(() => d.cancel());
   assert.match(me.pid, /^[\w-]{43}$/);
   assert.equal(auth.user().pid, me.pid);
-  assert.deepEqual(await auth.refresh({ force: true }), { pid: me.pid });
+  assert.deepEqual(await auth.refresh({ force: true }), { pid: me.pid, name: null });
+  // Benutzername auf der Kontoseite setzen; das Spiel bekommt ihn beim nächsten frischen Verlängern
+  const pn = await (await b.go('/konto')).text();
+  const post = (body) => b.go('/konto/name', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(pn))}&${body}` });
+  assert.equal((await post('name=Admin')).headers.get('location'), '/konto?e=bad_name');
+  assert.equal((await post(`name=${encodeURIComponent('  Käse  Kai ')}`)).headers.get('location'), '/konto?ok=name');
+  assert.match(await (await b.go('/konto')).text(), /value="Käse Kai"/);
+  assert.deepEqual(await auth.refresh(), { pid: me.pid, name: null }); // ohne force: kein Abruf
+  assert.deepEqual(await auth.refresh({ force: true }), { pid: me.pid, name: 'Käse Kai' });
+  assert.deepEqual(auth.user(), { pid: me.pid, name: 'Käse Kai' });
+  const named = await (await exchange(await gameLogin(browser(), 'u5'))).json();
+  assert.equal(named.name, 'Käse Kai');
   // Konto löschen, dann ein Token mit altem Prüfzeitpunkt verlängern: abgelehnt
   const p2 = await (await b.go('/konto')).text();
   await b.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(p2))}` });
