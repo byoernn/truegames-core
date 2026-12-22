@@ -32,6 +32,7 @@ Lokale Partien laufen ohne Server und ohne Anmeldung. Online-Partien gibt es mit
 | Spielende ab 13 | Spielen mit Freunden per Link oder Code, auf jedem Gerät, ohne Werbung und Tracking |
 | Spiele-Entwicklung | Schreibt nur ein Plugin, kein Server-Code |
 | TrueGames-App | Zeigt Web-Spiele in der WebView und liest optional `truegames.progress` |
+| Wichtel-App | Kann später eine neue Version auf Kern und `truegames-id` aufbauen. Der Kern darf darum nichts voraussetzen, was nur für Spiele gilt. |
 
 ## 2. Randbedingungen
 
@@ -268,6 +269,7 @@ Eine Partie belegt wenige KB. Das Auslagern ist ein Notfallweg, der voraussichtl
 | `kaesekaestchen` | `kaesekaestchen.<konto>.workers.dev` | Spiel-Assets, Kern, Plugin, `GameRoom`, `Gate` |
 | `truegames-id` | `truegames-id.<konto>.workers.dev` | Anmeldung, `Account`, `LoginIndex` |
 | weitere Spiele | `<spiel>.<konto>.workers.dev` | je ein eigener Worker |
+| später: Wichtel-App v2 | eigener Worker | Möglicher weiterer Nutzer von Kern und `truegames-id` |
 
 Jeder Worker bekommt unter `workers.dev` kostenlos eine eigene Subdomain. Eine eigene Domain kostet Geld (bei Cloudflare für .com rund 10 USD im Jahr). Laut Katalog-README ist ein eigener Host pro Spiel Pflicht für die Freigabe. Die `workers.dev`-Subdomain erfüllt das vorläufig.
 
@@ -419,7 +421,7 @@ Anbieter für die Anmeldung:
 | Microsoft | ja | keine | Nur Scope `openid`, privat und Schule/Arbeit |
 | Discord | ja | keine | Verbreitet beim Spielen. Scope `identify` liefert auch den Benutzernamen; `truegames-id` verwirft ihn sofort. |
 | GitHub | ja | keine | Ohne Scope, nur die Nutzer-ID |
-| Apple | Vorschlag: später | 99 USD im Jahr für das Apple Developer Program | Offene Frage |
+| Apple | nein | 99 USD im Jahr für das Apple Developer Program | Entscheidung des Inhabers am 22.12.2026 |
 | Facebook | nein | keine, aber Unternehmensprüfung bei Meta nötig | – |
 | BundID | nein | – | Nur für Verwaltungsleistungen gedacht. Die Online-Ausweisfunktion braucht ein kostenpflichtiges Berechtigungszertifikat und liefert die echte Identität. Das widerspricht der Datensparsamkeit. |
 
@@ -587,7 +589,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E6 | 22.12.2026 | Keine Frist für ruhende Partien; Auslagern auf das Gerät des Gastgebers nur bei Speichermangel | Wunsch des Inhabers | Löschen nach 30 Tagen |
 | E7 | 22.12.2026 | Online mit Anmeldung über `truegames-id`, oder als Gast in einer Spontan-Partie | Angemeldet hängen Partien an der Person und gelten auf jedem Gerät. Als Gast spielt man spontan ohne Konto und ohne App. | Nur mit Anmeldung (zu hohe Hürde für spontane Partien); Spielerschlüssel mit Zugangslink |
 | E8 | 22.12.2026 | Eigener Anmeldedienst auf einem Worker | Kostenlos, keine Server-Wartung | Keycloak (braucht einen dauerhaft laufenden Java-Server, nicht kostenlos zu betreiben) |
-| E9 | 22.12.2026 | Passkey, Google, Microsoft, Discord, GitHub | Kostenlos; Passkey funktioniert ohne Konto bei einem Anbieter | Facebook (Unternehmensprüfung), BundID (nur Verwaltung, echte Identität) |
+| E9 | 22.12.2026 | Passkey, Google, Microsoft, Discord, GitHub | Kostenlos; Passkey funktioniert ohne Konto bei einem Anbieter | Apple (99 USD im Jahr), Facebook (Unternehmensprüfung), BundID (nur Verwaltung, echte Identität) |
 | E10 | 22.12.2026 | Pseudonym `pid` pro Spiel | Spiele können Personen nicht über Spiele hinweg verknüpfen | Eine Konto-ID für alle Spiele |
 | E11 | 22.12.2026 | In der TrueGames-App: Custom Tab mit App-Link, dazu Passkey in der WebView, Geräte-Code als Rückfall | Google und Microsoft sperren die Anmeldung in WebViews | Anmeldung nur in der WebView |
 | E12 | 22.12.2026 | Deutsch und Englisch ab Version 1, Server sendet nur Codes | Wunsch des Inhabers; gemischte Sprachen in einer Partie | Erst Deutsch, Englisch später |
