@@ -16,7 +16,7 @@ export function createGameWorker({ plugin, salt = 'truegames' } = {}) {
         return env.ASSETS ? env.ASSETS.fetch(request) : new Response('not_found', { status: 404 });
       }
       try {
-        return await api(request, env, url, plugin, salt);
+        return await api(request, env, url, plugin, env.TG_SALT || salt);
       } catch {
         return json({ error: 'server_error' }, 500);
       }
@@ -24,6 +24,7 @@ export function createGameWorker({ plugin, salt = 'truegames' } = {}) {
   };
 }
 
+// Das Salz muss geheim sein (Secret TG_SALT), sonst ließe sich der Hash einer IPv4-Adresse durchprobieren.
 async function who(request, salt) {
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
   const day = new Date().toISOString().slice(0, 10);

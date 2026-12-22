@@ -353,6 +353,8 @@ export default createGameWorker({ plugin });
 
 ### Geheimnisse
 
+Jedes Spiel setzt das Secret `TG_SALT` (zufällig, mindestens 32 Zeichen) mit `wrangler secret put TG_SALT` oder im Dashboard. Der Worker bildet damit den Hash der Adresse für die Begrenzungen. Ohne Secret nimmt er ein festes Salz; der Hash ist dann bei IPv4 umkehrbar.
+
 | Worker | Geheimnis | Zweck |
 | --- | --- | --- |
 | Spiel | `SESSION_SECRET` | Sitzungs-Token signieren |

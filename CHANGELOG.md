@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.1 – 22.12.2026
+
+- Worker: Das Salz für den Adress-Hash kommt aus dem Secret `TG_SALT`, falls gesetzt. Ein bekanntes Salz ließe sich bei IPv4 durchprobieren.
+- Gate: löscht alte Zähler (älter als 24 h) zuverlässig, höchstens einmal pro Stunde.
+
 ## 0.3.0 – 22.12.2026
 
 - Revanche online: `RemoteRoom.rematch(options)` legt beim Gastgeber eine neue Partie mit denselben Sitzen an und meldet ihren Code (`rematch`). Gäste folgen mit `followRematch()` auf ihre alten Sitze.

@@ -39,7 +39,9 @@ export class Gate extends DurableObject {
   }
 
   #cleanup(now) {
-    if (Math.random() > 0.05) return;
+    // Höchstens einmal pro Stunde; löscht Zähler, deren Fenster länger als 24 h zurückliegt.
+    if (this.lastCleanup && now - this.lastCleanup < 3600 * 1000) return;
+    this.lastCleanup = now;
     this.sql.exec('DELETE FROM buckets WHERE window_start < ?', now - 24 * 3600 * 1000);
     const old = new Date(now - 90 * 24 * 3600 * 1000).toISOString().slice(0, 10);
     this.sql.exec('DELETE FROM daily WHERE day < ?', old);
