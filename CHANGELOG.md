@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.3 – 22.12.2026
+
+- `truegames-diag`: Querschläger (`querschlaeger`) in `SERVICES`. Der Worker des Spiels leitet `POST /api/v1/diag` per Service Binding `DIAG` weiter.
+
 ## 0.7.2 – 22.12.2026
 
 - `truegames-id`: Verständliche Meldung, wenn ein Browser keine Passkeys anbietet. Auf Android meldet die Seite vorab einen Hinweis, wenn der Browser keinen Plattform-Authenticator hat (z. B. Ecosia). Scheitert ein Passkey dort, erklärt sie den Grund und nennt Chrome, GitHub und die Authenticator-App als Ausweg.
