@@ -1,6 +1,6 @@
 {
   "name": "truegames-core",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "private": true,
   "type": "module",
   "description": "TrueGames CoreService: Partie-Ablauf, Client-Bibliothek, Online-Server, Testkit",

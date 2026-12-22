@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.5 – 22.12.2026
+
+- `truegames-diag`: Stack & Siege (`stack-td`) und Polimetris (`polimetris`) in `SERVICES`.
+
 ## 0.7.4 – 22.12.2026
 
 - `truegames-id`: Neue Oberfläche, zuerst für das Handy gebaut. Die Kontoseite zeigt jeden Bereich als Karte mit Titel, Status und Hauptaktion. Auf schmalen Bildschirmen stehen die Knöpfe untereinander und nutzen die volle Breite. Tippflächen sind mindestens 48 px hoch.
