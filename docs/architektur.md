@@ -412,6 +412,20 @@ Regeln für Gäste:
 - Eine Spontan-Partie endet nach 7 Tagen ohne Zug. Niemand kann sie von einem anderen Gerät fortsetzen, und so bleibt der Speicher frei. Spontan-Partien werden nie ausgelagert.
 - Gäste sammeln keinen geräteübergreifenden Fortschritt. `truegames.progress` zählt auf dem Gerät trotzdem mit.
 
+### Rücksprung auf `workers.dev` (Recherche vom 22.12.2026)
+
+Die Rücksprung-Adressen lauten `https://truegames-id.byoernn.workers.dev/cb/<anbieter>`, ohne Query-Parameter. Endgültig zeigt erst das Einrichten bei jedem Anbieter, ob alles funktioniert.
+
+| Anbieter | Ergebnis | Was zu tun ist |
+| --- | --- | --- |
+| GitHub | geht | Callback-URL exakt eintragen. Wildcard-Abgleich ausschalten. |
+| Discord | geht | Rücksprung-Adresse exakt in die Allowlist eintragen, nur HTTPS. Keine Prüfung durch Discord für Login mit `identify`. |
+| Microsoft | geht, mit Hinweis „nicht verifiziert“ | Jede HTTPS-Adresse erlaubt. Bei privaten Microsoft-Konten keine Query-Parameter in der Adresse. Ohne Herausgeber-Verifizierung zeigt die Zustimmungsseite „nicht verifiziert“. Die Verifizierung braucht ein Microsoft-Partner-Konto. Das App-Registrieren braucht ein Entra-Verzeichnis (Tenant); mit einem privaten Microsoft-Konto allein klappt es teils nicht (prüfen). |
+| Google | wahrscheinlich, nicht bestätigt | `workers.dev` steht auf der Public Suffix List. `byoernn.workers.dev` ist damit eine eigene „top private domain“, die Google als autorisierte Domain verlangt. Bestätigen kann das nur ein Test: In der Google Search Console die URL-Präfix-Eigenschaft `https://truegames-id.byoernn.workers.dev/` mit einer HTML-Datei verifizieren, die der Worker ausliefert. Der Scope `openid` gilt nicht als sensibel; eine App-Prüfung durch Google ist dann nicht nötig, solange kein Logo angezeigt wird. Startseite und Datenschutzhinweis müssen auf der autorisierten Domain liegen. |
+| Passkey | geht | Relying Party ist `truegames-id.byoernn.workers.dev`. Keine Anmeldung bei Dritten. |
+
+Wenn Google `workers.dev` ablehnt, gibt es zwei Wege: Google erst einmal weglassen oder eine eigene Domain nehmen.
+
 Anbieter für die Anmeldung:
 
 | Anbieter | Version 1 | Kosten | Hinweis |
@@ -618,7 +632,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 
 | Risiko | Folge | Gegenmaßnahme |
 | --- | --- | --- |
-| Login-Anbieter verlangen für `workers.dev`-Hosts eine Domain-Prüfung (prüfen) | Anmeldung über diesen Anbieter nicht möglich | Passkey funktioniert immer. Sonst eigene Domain. |
+| Google lehnt `byoernn.workers.dev` als autorisierte Domain ab (nicht bestätigt) | Kein Google-Login | Test mit der Search Console vor M3a. Passkey, Microsoft, Discord und GitHub funktionieren auch ohne. Sonst eigene Domain. |
 | Google und Microsoft sperren WebViews | Anmeldung in der TrueGames-App scheitert | Custom Tab mit App-Link (6.2, Weg A), Passkey in der WebView (Weg B), Geräte-Code als Rückfall. App-Änderung nötig, wartet auf Freigabe. |
 | Host von `truegames-id` ändert sich später (eigene Domain) | App-Links und Passkeys hängen am Host | Host vor dem ersten Release festlegen. Passkeys müssten sonst neu angelegt werden. |
 | Personen verlieren alle Anmeldungen | Konto und Sitze sind verloren | Auf der Kontoseite zu einer zweiten Anmeldung raten. Partien laufen ohne den Sitz weiter. |

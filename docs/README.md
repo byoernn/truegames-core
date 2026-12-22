@@ -10,6 +10,6 @@ Stand: 22.12.2026
 
 ## Offene Punkte
 
-- [ ] Prüfen, ob Google, Microsoft, Discord und GitHub OAuth-Rücksprünge auf `workers.dev`-Hosts ohne Domain-Prüfung erlauben.
+- [ ] Google-Test mit der Search Console: Wird `truegames-id.byoernn.workers.dev` als autorisierte Domain akzeptiert? GitHub, Discord und Microsoft gehen laut Doku (Recherche in `architektur.md`, 8.1). Den Test macht der Inhaber im eigenen Google-Konto, sobald `truegames-id` läuft.
 - [ ] Fingerprint von `io.github.byoernn.truegames` für `assetlinks.json` eintragen, sobald die App in der Play Console liegt (Play App Signing).
 - [ ] Format-Dateien `truegames.progress` im Repo `truegames-catalog` sind noch nicht gepusht (wartet auf Freigabe des Inhabers).
