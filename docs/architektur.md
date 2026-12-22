@@ -1,6 +1,6 @@
 # TrueGames CoreService – Architektur
 
-Stand: 22.12.2026 · Status: abgenommen (M0) · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: v0.1.0 (M2) umgesetzt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md).
 
@@ -120,7 +120,7 @@ export default {
   setup({ options, seats, rng }) { return state },
   activeSeats(state) { return [seat] },                         // Liste: später gleichzeitige Züge möglich
   move(state, seat, move, { rng }) { return { state, events } | { error: 'edge_taken' } },
-  undo(state, history) { return state },                        // optional, für die Option Rückgängig
+  undo(state, history, { own, mode }) { return count },         // optional: wie viele Einträge „Rückgängig“ entfernt (0 = nicht erlaubt)
   removeSeat(state, seat) { return state },                     // Aufgeben
   result(state) { return null | { ranking: [[seat]], scores: {}, reason } },
   view(state, seat) { return publicState },                     // Standard: alles
@@ -133,6 +133,8 @@ export default {
 };
 ```
 
+Rückgängig: Der Kern fragt `undo` nach der Zahl der Einträge. `own` sind die Sitze des Geräts, `mode` ist `local` oder `online`. Dann baut der Kern den Stand aus Startwert und gekürzter Zugliste neu auf. Das Plugin muss dafür keinen Zustand zurückrechnen.
+
 Der Kern erledigt: Sitze mit den Typen Hier, KI und Einladen, Farben, Gastgeber, Start, die fortlaufende Zugnummer `seq`, KI-Züge, Aufgeben und Markieren als aufgegeben, Rückgängig, Speichern nach jedem Zug, `view` pro Person, Ende, Auslagern, Wiederherstellen und Löschen. Wenn das Plugin eine Ausnahme wirft, lehnt der Kern den Zug ab.
 
 Echtzeit ist nur vorgesehen: `mode: 'realtime'` und die Nachrichten `input` und `sync` sind reserviert. Der Kern lehnt solche Plugins in API 1 ab. Echtzeit-Spiele bekommen später eine neue API-Version.
@@ -142,6 +144,8 @@ Echtzeit ist nur vorgesehen: `mode: 'realtime'` und die Nachrichten `input` und 
 Das Spiel ruft nur `createRoom({ options, seats })` auf. Der Kern wählt den Transport: online, sobald ein Einladen-Sitz dabei ist. Spielfeld, KI-Anbindung und Revanche gibt es dadurch nur einmal.
 
 ```js
+import { createCore } from 'truegames-core/client';
+const core = createCore({ plugin, pluginUrl: new URL('../plugin/index.js', import.meta.url) });
 const room = await core.createRoom({
   options: { shape, zugzwang: true },
   seats: [
@@ -152,9 +156,14 @@ const room = await core.createRoom({
 });
 room.on('state', render);
 room.move(0, { e: 17 });       // KI-Sitze ziehen selbst: lokal im Web Worker, online im DO
+room.start();                  // KI anstoßen
+save(room.snapshot());         // Optionen, Sitze, Startwert, Zugliste
+// später: core.restoreRoom(snapshot), room.undo(), room.resign(seat), room.rematch()
 ```
 
 Wenn ein Einladen-Sitz dabei ist und die Person nicht angemeldet ist, fragt das Spiel: „Anmelden“ oder „Als Gast spielen“. Als Gast entsteht eine Spontan-Partie (Kapitel 8.1).
+
+Stand v0.1.0 (M2): `createCore`, `createRoom` und `restoreRoom` mit `LocalRoom`. Die KI läuft im Modul-Web-Worker `ai-worker.js`, der das Plugin über `pluginUrl` lädt. Ohne Worker läuft sie im Haupt-Thread. Ein Einladen-Sitz ergibt bis M4 den Fehler `invite_needs_remote`. Den Ablauf einer Partie enthält `src/shared/engine.js`. `LocalRoom` nutzt ihn jetzt, `GameRoom` ab M4.
 
 ### `truegames-id`
 

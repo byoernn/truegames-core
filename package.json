@@ -1,0 +1,17 @@
+{
+  "name": "truegames-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TrueGames CoreService: Partie-Ablauf, Client-Bibliothek, Testkit",
+  "license": "UNLICENSED",
+  "exports": {
+    "./client": "./src/client/index.js",
+    "./shared": "./src/shared/engine.js",
+    "./names": "./src/shared/names.js",
+    "./testkit": "./testkit/index.js"
+  },
+  "files": ["src", "testkit", "examples"],
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=20" }
+}

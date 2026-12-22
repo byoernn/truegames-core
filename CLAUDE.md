@@ -4,4 +4,5 @@
 - Doku nach arc42 auf Deutsch, Schreibregeln in `docs/schreibregeln.md`. Neue Fachbegriffe zuerst ins Glossar (`docs/architektur.md`, Kapitel 12).
 - Architektur: `docs/architektur.md`. Spiel Käsekästchen: Repo `byoernn/kaesekaestchen`, `docs/spiel.md`. Offene Punkte: `docs/README.md`.
 - Committen, pushen und Cloudflare ändern nur auf ausdrückliche Anweisung des Inhabers. Geheimnisse nie ins Repo.
-- Status: Design abgenommen (M0), noch kein Code.
+- Status: v0.1.0 (M2): `src/shared`, `src/client`, `testkit`, `examples/zahlenraten`. Kein Server-Code bis M4.
+- Tests: `npm test` muss vor jedem Commit grün sein. Neue Version: Tag `vX.Y.Z`, nur auf Anweisung des Inhabers.

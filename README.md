@@ -7,7 +7,11 @@ Gemeinsamer Online-Kern für die TrueGames-Spiele. Jedes Spiel betreibt eine eig
 - Spontan-Partien: Gäste spielen ohne Konto und ohne App, nur über den Einladungslink.
 - Kein Tracking, keine Fremd-Hosts, Deutsch und Englisch.
 
-Status: Design abgenommen (M0). Noch kein Code.
+Status: v0.1.0: Partie-Ablauf, Client-Bibliothek mit `LocalRoom`, KI im Web Worker, Testkit, Beispiel-Plugin. Server (`GameRoom`, `Gate`) und `truegames-id` folgen ab M3a/M4.
+
+```sh
+npm test   # Kern-Tests und Testkit am Beispiel-Plugin
+```
 
 ## Dokumentation
 
