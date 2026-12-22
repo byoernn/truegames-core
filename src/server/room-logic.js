@@ -1,7 +1,8 @@
 // Logik eines Online-Raums (eine Partie), unabhängig von Cloudflare.
 // GameRoom (Durable Object) liefert Speicher, Uhr, Sockets und Alarm; Tests liefern Fakes.
 //
-// Sitze online:  { seat, kind: 'human' | 'ai', level?, name?, color, guestHash?, status: 'open' | 'active' | 'resigned' }
+// Sitze online:  { seat, kind: 'human' | 'ai', level?, name?, color, guestHash?, pid?, status: 'open' | 'active' | 'resigned' }
+// Ein Sitz gilt für ein Gerät mit passendem Sitz-Schlüssel (guestHash) und für jede Sitzung mit passendem pid.
 // Partie-Status: 'lobby' → 'running' → 'ended'
 import { createMatch, apply, replay, activeSeats, viewOf, chooseAi, normalizeSeats, PluginError } from '../shared/engine.js';
 import { checkName, sameName } from '../shared/names.js';
@@ -10,6 +11,7 @@ import { parseClientMessage, REACTIONS, isCode } from '../shared/protocol.js';
 export const LIMITS = {
   lobbyMs: 24 * 3600 * 1000, // Lobby verfällt ohne Start
   spontanIdleMs: 7 * 24 * 3600 * 1000, // Spontan-Partie endet nach 7 Tagen ohne Zug
+  accountIdleMs: 180 * 24 * 3600 * 1000, // Partie nur mit angemeldeten Personen: Sicherheitsfrist bis zum Auslagern (M5)
   endedKeepMs: 7 * 24 * 3600 * 1000, // Beendete Partie wird nach 7 Tagen gelöscht
   aiDelayMs: 600, // Bedenkzeit der KI online
   maxSeats: 12,
@@ -26,9 +28,13 @@ export const LIMITS = {
  * @param {() => number} deps.now
  * @param {(text: string) => Promise<string>} deps.hash  SHA-256 als Hex
  * @param {(at: number|null) => void} deps.setAlarm
+ * @param {(token: string) => Promise<string|null>} [deps.verifyToken]  Sitzungs-Token → pid
+ * @param {object} [deps.directory]  link(pid, code, seats), unlink(code, pid?) für „Meine Partien“
  */
 export class RoomLogic {
-  constructor({ plugin, store, now, hash, setAlarm, limits = {} }) {
+  constructor({ plugin, store, now, hash, setAlarm, limits = {}, verifyToken = async () => null, directory = null }) {
+    this.verifyToken = verifyToken;
+    this.directory = directory;
     this.plugin = plugin;
     this.store = store;
     this.now = now;
@@ -75,7 +81,7 @@ export class RoomLogic {
    * seatKeys: { [seat]: key } für die Sitze des Gastgebers (kind 'here').
    * Liefert { code, seats } oder wirft PluginError.
    */
-  async create({ code, options, seats, seatKeys = {}, seed }) {
+  async create({ code, options, seats, seatKeys = {}, seed, hostPid = null }) {
     await this.load();
     if (this.game) throw new PluginError('code_taken');
     if (!Array.isArray(seats) || seats.length > this.limits.maxSeats) throw new PluginError('bad_seat_count');
@@ -90,8 +96,12 @@ export class RoomLogic {
       if (s.kind === 'ai') { list.push({ seat: i, kind: 'ai', level: s.level, name: s.name, color: s.color, status: 'active' }); continue; }
       if (s.kind === 'here') {
         const key = seatKeys[i];
-        if (typeof key !== 'string' || key.length < 16 || key.length > 64) throw new PluginError('bad_seat_key');
-        list.push({ seat: i, kind: 'human', name: s.name, color: s.color, guestHash: await this.hash(key), status: 'active' });
+        const validKey = typeof key === 'string' && key.length >= 16 && key.length <= 64;
+        if (!validKey && !hostPid) throw new PluginError('bad_seat_key');
+        const seat = { seat: i, kind: 'human', name: s.name, color: s.color, status: 'active' };
+        if (validKey) seat.guestHash = await this.hash(key);
+        if (hostPid) seat.pid = hostPid;
+        list.push(seat);
         if (host < 0) host = i;
         continue;
       }
@@ -104,8 +114,10 @@ export class RoomLogic {
       createdAt: now, startedAt: null, lastMoveAt: null, endedAt: null, deleteAt: now + this.limits.lobbyMs,
       pluginVersion: this.plugin.version, spontan: true, seq: 0,
     };
+    this.#updateSpontan();
     await this.store.saveSeats(this.seats);
     await this.#saveGame();
+    if (hostPid) await this.#link(hostPid);
     this.#schedule();
     return { code, seats: this.publicSeats() };
   }
@@ -118,7 +130,7 @@ export class RoomLogic {
   }
 
   publicSeats() {
-    return this.seats.map(({ seat, kind, level, name, color, status }) => ({ seat, kind, level, name, color, status, online: this.onlineSeats?.has(seat) ?? false }));
+    return this.seats.map(({ seat, kind, level, name, color, status, pid }) => ({ seat, kind, level, name, color, status, account: !!pid, online: this.onlineSeats?.has(seat) ?? false }));
   }
 
   // ---------- Verbindungen ----------
@@ -165,10 +177,13 @@ export class RoomLogic {
         }
         att.hello = true;
         att.seats = [];
+        att.pid = msg.token ? await this.verifyToken(msg.token) : null;
         for (const key of msg.seatKeys ?? []) {
           const h = await this.hash(key);
           for (const s of this.seats) if (s.guestHash && s.guestHash === h && !att.seats.includes(s.seat)) att.seats.push(s.seat);
         }
+        if (att.pid) for (const s of this.seats) if (s.pid === att.pid && !att.seats.includes(s.seat)) att.seats.push(s.seat);
+        att.seats.sort((a, b) => a - b);
         sock.save(att);
         this.#send(sock, this.#welcome(att));
         this.#presence(all);
@@ -181,15 +196,20 @@ export class RoomLogic {
         const n = checkName(msg.name);
         if (n.error) return 'bad_name';
         if (this.seats.some((o) => o.name && sameName(o.name, n.name))) return 'name_taken';
-        if (typeof msg.seatKey !== 'string' || msg.seatKey.length < 16 || msg.seatKey.length > 64) return 'bad_seat_key';
+        const validKey = typeof msg.seatKey === 'string' && msg.seatKey.length >= 16 && msg.seatKey.length <= 64;
+        if (!validKey && !att.pid) return 'bad_seat_key';
         if (Number.isInteger(msg.color) && this.seats.some((o) => o.seat !== s.seat && o.color === msg.color)) return 'color_taken';
         s.name = n.name;
         if (Number.isInteger(msg.color)) s.color = msg.color;
-        s.guestHash = await this.hash(msg.seatKey);
+        if (validKey) s.guestHash = await this.hash(msg.seatKey);
+        if (att.pid) s.pid = att.pid;
         s.status = 'active';
         att.seats.push(s.seat);
         sock.save(att);
+        this.#updateSpontan();
         await this.store.saveSeats(this.seats);
+        await this.#saveGame();
+        if (att.pid) await this.#link(att.pid);
         this.#send(sock, this.#welcome(att));
         this.#lobby(all);
         return null;
@@ -267,6 +287,26 @@ export class RoomLogic {
         this.#broadcast(all, { t: 'reaction', seat: msg.seat, id: msg.id });
         return null;
       }
+      case 'claim': {
+        // Angemeldet: einen Gastsitz an das eigene pid binden. Danach gilt er auf allen Geräten der Person.
+        if (!att.pid) return 'login_required';
+        const s = this.seats[msg.seat];
+        if (!s || s.kind !== 'human' || !s.guestHash || s.guestHash !== (await this.hash(msg.seatKey))) return 'not_your_seat';
+        if (s.pid && s.pid !== att.pid) return 'seat_taken';
+        s.pid = att.pid;
+        if (!att.seats.includes(s.seat)) att.seats.push(s.seat);
+        sock.save(att);
+        const wasSpontan = g.spontan;
+        this.#updateSpontan();
+        if (wasSpontan && !g.spontan && g.status === 'running' && !this.match.result) g.deleteAt = this.now() + this.#idleMs();
+        await this.store.saveSeats(this.seats);
+        await this.#saveGame();
+        await this.#link(att.pid);
+        this.#send(sock, this.#welcome(att));
+        this.#lobby(all);
+        this.#schedule();
+        return null;
+      }
       case 'rematch': {
         // Der Gastgeber hat die neue Partie schon über HTTP angelegt und meldet hier nur ihren Code.
         if (!mine(g.hostSeat)) return 'not_host';
@@ -291,9 +331,12 @@ export class RoomLogic {
 
   #openSeat(seat, all) {
     const s = this.seats[seat];
+    const pid = s.pid;
     delete s.name;
     delete s.guestHash;
+    delete s.pid;
     s.status = 'open';
+    if (pid && !this.seats.some((o) => o.pid === pid)) this.directory?.unlink(this.game.code, pid)?.catch?.(() => {});
     for (const sock of all) {
       const a = sock.attachment;
       if (a.seats.includes(seat)) { a.seats = a.seats.filter((x) => x !== seat); sock.save(a); this.#send(sock, this.#welcome(a)); }
@@ -326,7 +369,7 @@ export class RoomLogic {
     g.lastMoveAt = now;
     g.matchOptions = this.match.options;
     g.matchSeats = this.match.seats;
-    g.deleteAt = now + this.limits.spontanIdleMs;
+    g.deleteAt = now + this.#idleMs();
     await this.store.saveSeats(this.seats);
     await this.#saveGame();
     for (const sock of all) this.#send(sock, { t: 'started', seats: this.publicSeats(), ...this.#snapshot(sock.attachment) });
@@ -365,7 +408,7 @@ export class RoomLogic {
 
   async #afterChange() {
     const g = this.game;
-    g.deleteAt = this.match.result ? g.deleteAt : this.now() + this.limits.spontanIdleMs;
+    g.deleteAt = this.match.result ? g.deleteAt : this.now() + this.#idleMs();
     await this.#saveGame();
   }
 
@@ -389,7 +432,26 @@ export class RoomLogic {
     this.#broadcast(all, { t: 'ended', result: this.match.result, reason: this.match.result.reason, deleteAt: g.deleteAt });
   }
 
+  /** Spontan-Partie, solange ein menschlicher Sitz ohne pid aktiv ist. */
+  #updateSpontan() {
+    const humans = this.seats.filter((s) => s.kind === 'human' && s.status !== 'open');
+    this.game.spontan = !(humans.length && humans.every((s) => s.pid));
+  }
+
+  #idleMs() {
+    return this.game.spontan ? this.limits.spontanIdleMs : this.limits.accountIdleMs;
+  }
+
+  async #link(pid) {
+    if (!this.directory) return;
+    const seats = this.seats.filter((s) => s.pid === pid).map((s) => s.seat);
+    try { await this.directory.link(pid, this.game.code, seats); } catch { /* Verzeichnis ist Komfort */ }
+  }
+
   async #destroy() {
+    if (this.directory && this.game) {
+      try { await this.directory.unlink(this.game.code); } catch { /* egal */ }
+    }
     await this.store.clear();
     this.game = null;
     this.seats = [];
@@ -470,6 +532,8 @@ export class RoomLogic {
       seats: this.publicSeats(),
       pluginVersion: this.plugin.version,
       rematch: this.game.rematch ?? null,
+      account: !!att.pid,
+      spontan: this.game.spontan,
       ...this.#snapshot(att),
     };
   }

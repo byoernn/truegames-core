@@ -1,0 +1,30 @@
+# Worker truegames-id. Deploy aus dem Repo-Wurzelverzeichnis: npx wrangler deploy --config id/wrangler.toml
+# Geheimnisse setzt nur der Inhaber (docs/betrieb.md). Sie stehen nie hier.
+name = "truegames-id"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[vars]
+CLIENTS = '{"kaesekaestchen":"https://kaesekaestchen.byoernn.workers.dev"}'
+ANDROID_APPS = '[{"package":"io.github.byoernn.truegames.github","sha256":["71:CB:84:C9:75:81:3B:73:FA:1B:AA:4D:BB:83:9E:42:CB:5C:B4:22:0B:12:8E:EA:2C:15:D2:41:13:46:43:FB"]}]'
+
+[[durable_objects.bindings]]
+name = "ACCOUNT"
+class_name = "Account"
+
+[[durable_objects.bindings]]
+name = "LOGIN_INDEX"
+class_name = "LoginIndex"
+
+[[durable_objects.bindings]]
+name = "TICKET"
+class_name = "Ticket"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Account", "LoginIndex", "Ticket", "Limiter"]

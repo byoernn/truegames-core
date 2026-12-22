@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.4.0 – 22.12.2026
+
+- M3a: Worker `truegames-id` (`id/`): Anmeldung mit Passkey (WebAuthn ohne Bibliothek), GitHub, Discord, Microsoft, Google. Konto ohne Name und E-Mail; Login-Hashes, Passkey-Schlüssel, Zeitpunkte.
+- Kontoseite `/konto`: Anmeldungen und Passkeys hinzufügen und entfernen, abmelden, überall abmelden, Konto löschen. Geräte-Code `/code` für WebViews, App-Rücksprung `/app/callback`, `assetlinks.json`, Datenschutzseite.
+- Service Binding `IdService` (RPC): Einmal-Code mit PKCE einlösen, Geräte-Code, Konto prüfen. Pseudonym `pid` pro Spiel; der Konto-Verweis ist verschlüsselt.
+- Spiel-Worker: `/api/v1/auth/*` (config, exchange, device, device/poll, refresh), `/api/v1/me/games`. Sitzungs-Token 30 Tage, Prüfung bei `truegames-id` höchstens einmal am Tag.
+- GameRoom: Sitze an `pid`, `hello` mit Token, Beitritt ohne Sitz-Schlüssel, `claim` bindet Gastsitze ans Konto. Partien nur mit Angemeldeten haben keine 7-Tage-Frist (Sicherheitsfrist 180 Tage bis zum Auslagern). Gate: Verzeichnis `players` für „Meine Partien“, Begrenzungen pro `pid`.
+- Client: `createAuth()` (Anmelden, Rücksprung, Geräte-Code, Verlängern, Abmelden, `myGames`), `createCore({ auth })`, `RemoteRoom.claimAll()`.
+- Doku: `docs/betrieb.md` (Einrichten von `truegames-id`, Anbieter, Bindung im Spiel).
+
 ## 0.3.1 – 22.12.2026
 
 - Worker: Das Salz für den Adress-Hash kommt aus dem Secret `TG_SALT`, falls gesetzt. Ein bekanntes Salz ließe sich bei IPv4 durchprobieren.

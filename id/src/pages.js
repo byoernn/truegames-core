@@ -1,0 +1,127 @@
+// HTML der Seiten. Kein Inline-Skript und kein Inline-Stil (CSP), alles aus /id.css und /id.js.
+import { tr } from './texts.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+export function page(lang, title, body, { script = false } = {}) {
+  return `<!doctype html>
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>${esc(title)}</title><link rel="stylesheet" href="/id.css"></head>
+<body><main>${body}
+<footer><a href="/datenschutz">${esc(tr(lang, 'privacy'))}</a></footer></main>${script ? '<script type="module" src="/id.js"></script>' : ''}</body></html>`;
+}
+
+export function loginPage(lang, { providers, flow, error }) {
+  const btns = providers.map((p) => `<a class="btn" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'with', { name: p.label }))}</a>`).join('');
+  return page(lang, tr(lang, 'title'), `
+<h1>${esc(tr(lang, 'title'))}</h1>
+<p>${esc(tr(lang, 'intro'))}</p>
+${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+<div class="stack" data-flow="${esc(flow)}" id="flow">
+  <button class="btn primary" type="button" data-passkey="login">${esc(tr(lang, 'passkey'))}</button>
+  ${btns}
+  <p class="muted">${esc(tr(lang, 'or'))}</p>
+  <button class="btn" type="button" data-passkey="register">${esc(tr(lang, 'passkeyNew'))}</button>
+  <p class="error" role="alert" id="pk-error" hidden>${esc(tr(lang, 'passkeyFail'))}</p>
+</div>
+<p class="muted">${esc(tr(lang, 'privacyShort'))}</p>`, { script: true });
+}
+
+export function accountPage(lang, { summary, providers, flow, csrf }) {
+  const d = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const total = summary.logins.length + summary.passkeys.length;
+  const form = (action, label, extra = '', cls = 'btn small') => `<form method="post" action="${action}"><input type="hidden" name="csrf" value="${esc(csrf)}">${extra}<button class="${cls}" type="submit">${esc(label)}</button></form>`;
+  const logins = summary.logins.map((l) => `<li>${esc(providerLabel(l.provider))} · ${d(l.added)} ${total > 1 ? form('/konto/remove-login', tr(lang, 'remove'), `<input type="hidden" name="login" value="${esc(l.login)}">`) : ''}</li>`).join('');
+  const keys = summary.passkeys.map((k) => `<li>${esc(tr(lang, 'passkeyItem', { date: d(k.added) }))} ${total > 1 ? form('/konto/remove-passkey', tr(lang, 'remove'), `<input type="hidden" name="cred" value="${esc(k.credId)}">`) : ''}</li>`).join('');
+  const add = providers.filter((p) => !summary.logins.some((l) => l.provider === p.name))
+    .map((p) => `<a class="btn small" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(p.label)}</a>`).join('');
+  return page(lang, tr(lang, 'account'), `
+<h1>${esc(tr(lang, 'account'))}</h1>
+<p class="muted">${esc(tr(lang, 'created', { date: d(summary.created) }))}</p>
+<h2>${esc(tr(lang, 'logins'))}</h2><ul>${logins}</ul>
+<h2>${esc(tr(lang, 'passkeys'))}</h2><ul>${keys}</ul>
+<h2>${esc(tr(lang, 'addLogin'))}</h2>
+<div class="row" data-flow="${esc(flow)}" id="flow">${add}<button class="btn small" type="button" data-passkey="add">${esc(tr(lang, 'passkeyAdd'))}</button></div>
+<p class="error" role="alert" id="pk-error" hidden>${esc(tr(lang, 'passkeyFail'))}</p>
+${total < 2 ? `<p class="warn">${esc(tr(lang, 'lastWarn'))}</p>` : ''}
+<div class="stack">
+${form('/konto/logout', tr(lang, 'logout'), '', 'btn')}
+${form('/konto/logout-all', tr(lang, 'logoutAll'), '', 'btn')}
+<form method="post" action="/konto/delete" data-confirm="${esc(tr(lang, 'deleteConfirm'))}"><input type="hidden" name="csrf" value="${esc(csrf)}"><button class="btn danger" type="submit">${esc(tr(lang, 'delete'))}</button></form>
+</div>`, { script: true });
+}
+
+export function codePage(lang, { loggedIn, flow, csrf, message, done }) {
+  if (done) return page(lang, tr(lang, 'codeTitle'), `<h1>${esc(tr(lang, 'codeTitle'))}</h1><p>${esc(tr(lang, 'codeDone'))}</p>`);
+  const body = loggedIn
+    ? `<form method="post" action="/code" class="stack"><input type="hidden" name="csrf" value="${esc(csrf)}">
+<label>${esc(tr(lang, 'codeIntro'))}<input name="user_code" maxlength="9" autocomplete="one-time-code" autocapitalize="characters" required></label>
+<button class="btn primary" type="submit">${esc(tr(lang, 'codeGo'))}</button></form>`
+    : `<p>${esc(tr(lang, 'codeLogin'))}</p><a class="btn primary" href="/login?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'title'))}</a>`;
+  return page(lang, tr(lang, 'codeTitle'), `<h1>${esc(tr(lang, 'codeTitle'))}</h1>${message ? `<p class="error" role="alert">${esc(message)}</p>` : ''}${body}`);
+}
+
+export function messagePage(lang, title, text, link) {
+  return page(lang, title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>${link ? `<a class="btn primary" href="${esc(link.href)}">${esc(link.label)}</a>` : ''}`);
+}
+
+export function providerLabel(name) {
+  return { google: 'Google', microsoft: 'Microsoft', discord: 'Discord', github: 'GitHub' }[name] || name;
+}
+
+export const ID_CSS = `:root{color-scheme:light dark;--bg:#faf8f2;--fg:#1d2433;--muted:#5b6475;--line:#1d2433;--primary:#1f4fb5;--danger:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#161a22;--fg:#eef1f6;--muted:#a7b0c0;--line:#eef1f6;--primary:#8fb4ff;--danger:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif}
+main{max-width:30rem;margin:0 auto;padding:24px 16px}h1{font-size:1.6rem;margin:0 0 .5rem}h2{font-size:1.1rem;margin:1.2rem 0 .4rem}
+.stack{display:flex;flex-direction:column;gap:10px;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:block;text-align:center;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:transparent;color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+.btn.small{display:inline-block;padding:4px 10px;font-size:.9rem}.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--bg)}.btn.danger{border-color:var(--danger);color:var(--danger)}
+.muted{color:var(--muted)}.error{color:var(--danger)}.warn{color:var(--danger);font-weight:600}ul{padding-left:1.2rem}li{margin:6px 0}li form{display:inline}
+input{font:inherit;padding:8px;border:2px solid var(--line);border-radius:8px;background:transparent;color:inherit;width:100%;text-transform:uppercase;letter-spacing:.1em}
+label{display:flex;flex-direction:column;gap:6px}footer{margin-top:2rem;font-size:.9rem}footer a{color:var(--muted)}`;
+
+// Skript der Seiten: Passkey-Abläufe und Bestätigung beim Löschen.
+export const ID_JS = `const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+const flowEl = document.getElementById('flow');
+const err = document.getElementById('pk-error');
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'error');
+  return j;
+}
+for (const btn of document.querySelectorAll('[data-passkey]')) {
+  btn.addEventListener('click', async () => {
+    const mode = btn.dataset.passkey;
+    const f = flowEl?.dataset.flow || '';
+    err && (err.hidden = true);
+    try {
+      const o = await post('/passkey/options', { mode, f });
+      let cred;
+      if (mode === 'login') {
+        cred = await navigator.credentials.get({ publicKey: { challenge: unb64(o.challenge), rpId: o.rpId, userVerification: 'preferred', timeout: 120000 } });
+      } else {
+        cred = await navigator.credentials.create({ publicKey: {
+          challenge: unb64(o.challenge), rp: { id: o.rpId, name: 'TrueGames' },
+          user: { id: unb64(o.userId), name: o.userName, displayName: o.userName },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none', timeout: 120000,
+          excludeCredentials: (o.exclude || []).map((id) => ({ type: 'public-key', id: unb64(id) })) } });
+      }
+      const r = cred.response;
+      const response = mode === 'login'
+        ? { clientDataJSON: b64(r.clientDataJSON), authenticatorData: b64(r.authenticatorData), signature: b64(r.signature), userHandle: r.userHandle ? b64(r.userHandle) : null }
+        : { clientDataJSON: b64(r.clientDataJSON), attestationObject: b64(r.attestationObject) };
+      const done = await post('/passkey/finish', { token: o.token, f, credential: { id: cred.id, response } });
+      location.href = done.redirect;
+    } catch (e) {
+      if (err) { err.hidden = false; }
+    }
+  });
+}
+for (const form of document.querySelectorAll('form[data-confirm]')) {
+  form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
+}`;

@@ -6,7 +6,8 @@ export const REACTIONS = 8;
 // Erlaubte Nachrichten Gerät → Server und ihre Pflichtfelder (i = ganze Zahl, s = Text, o = beliebig).
 const CLIENT = {
   hello: {},
-  join: { seat: 'i', name: 's', seatKey: 's' },
+  join: { seat: 'i', name: 's' },
+  claim: { seat: 'i', seatKey: 's' },
   leave: { seat: 'i' },
   kick: { seat: 'i' },
   rename: { seat: 'i', name: 's' },
@@ -38,6 +39,8 @@ export function parseClientMessage(raw) {
     if (type === 's' && typeof v !== 'string') return { error: 'invalid' };
     if (type === 'o' && (v === null || typeof v !== 'object')) return { error: 'invalid' };
   }
+  if (msg.token !== undefined && (typeof msg.token !== 'string' || msg.token.length > 1024)) return { error: 'invalid' };
+  if (msg.seatKey !== undefined && typeof msg.seatKey !== 'string') return { error: 'invalid' };
   if (msg.t === 'hello' && msg.seatKeys !== undefined && (!Array.isArray(msg.seatKeys) || msg.seatKeys.length > 16 || msg.seatKeys.some((k) => typeof k !== 'string' || k.length > 64))) {
     return { error: 'invalid' };
   }

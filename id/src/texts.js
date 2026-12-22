@@ -1,0 +1,93 @@
+// Texte der Seiten von truegames-id (Deutsch und Englisch). Der Server sendet sonst nur Codes.
+export const TEXTS = {
+  de: {
+    title: 'TrueGames-Anmeldung',
+    intro: 'Melde dich an, um online auf allen deinen Geräten weiterzuspielen.',
+    privacyShort: 'Wir speichern keinen Namen und keine E-Mail-Adresse. Jedes Spiel sieht nur ein eigenes Pseudonym.',
+    with: 'Weiter mit {name}',
+    passkey: 'Mit Passkey anmelden',
+    passkeyNew: 'Neues Konto mit Passkey',
+    passkeyAdd: 'Passkey hinzufügen',
+    passkeyFail: 'Der Passkey hat nicht geklappt.',
+    or: 'oder',
+    back: 'Zurück zum Spiel',
+    account: 'Dein Konto',
+    created: 'Angelegt am {date}',
+    logins: 'Anmeldungen',
+    passkeys: 'Passkeys',
+    passkeyItem: 'Passkey vom {date}',
+    remove: 'Entfernen',
+    addLogin: 'Anmeldung hinzufügen',
+    lastWarn: 'Behalte mindestens zwei Anmeldungen. Wer alle verliert, verliert das Konto.',
+    logout: 'Abmelden',
+    logoutAll: 'Überall abmelden',
+    delete: 'Konto löschen',
+    deleteConfirm: 'Konto endgültig löschen? Laufende Partien zeigen deinen Platz danach als aufgegeben.',
+    deleted: 'Dein Konto ist gelöscht.',
+    loggedOut: 'Du bist abgemeldet.',
+    codeTitle: 'Gerät verbinden',
+    codeIntro: 'Gib den Code ein, den das Spiel zeigt.',
+    codeGo: 'Verbinden',
+    codeDone: 'Fertig. Das Gerät ist angemeldet. Du kannst dieses Fenster schließen.',
+    codeBad: 'Der Code ist falsch oder abgelaufen.',
+    codeLogin: 'Melde dich zuerst an.',
+    appBack: 'Zurück zum Spiel',
+    appHint: 'Die TrueGames-App hat diesen Link nicht geöffnet. Tippe hier, um im Browser weiterzuspielen.',
+    privacy: 'Datenschutz',
+    privacyText: 'truegames-id speichert pro Konto nur: eine zufällige Konto-ID, Hashes deiner Anmeldungen (nicht umkehrbar), die öffentlichen Schlüssel deiner Passkeys sowie Datum der Anlage und der letzten Nutzung. Kein Name, keine E-Mail, kein Tracking, keine Cookies außer der Sitzung auf dieser Seite. Jedes Spiel erhält ein eigenes Pseudonym; Spiele können dich nicht miteinander verknüpfen. „Konto löschen“ entfernt alles sofort. Betrieb auf Cloudflare Workers.',
+    error: 'Das hat nicht geklappt ({code}).',
+    errLoginInUse: 'Diese Anmeldung gehört schon zu einem anderen Konto.',
+    errRate: 'Zu viele neue Konten von dieser Adresse. Bitte später noch einmal.',
+  },
+  en: {
+    title: 'TrueGames sign-in',
+    intro: 'Sign in to keep playing online on all your devices.',
+    privacyShort: 'We store no name and no email address. Each game sees only its own pseudonym.',
+    with: 'Continue with {name}',
+    passkey: 'Sign in with a passkey',
+    passkeyNew: 'New account with a passkey',
+    passkeyAdd: 'Add a passkey',
+    passkeyFail: 'The passkey did not work.',
+    or: 'or',
+    back: 'Back to the game',
+    account: 'Your account',
+    created: 'Created on {date}',
+    logins: 'Sign-ins',
+    passkeys: 'Passkeys',
+    passkeyItem: 'Passkey from {date}',
+    remove: 'Remove',
+    addLogin: 'Add a sign-in',
+    lastWarn: 'Keep at least two sign-ins. If you lose all of them, you lose the account.',
+    logout: 'Sign out',
+    logoutAll: 'Sign out everywhere',
+    delete: 'Delete account',
+    deleteConfirm: 'Delete the account for good? Running games then show your seat as resigned.',
+    deleted: 'Your account is deleted.',
+    loggedOut: 'You are signed out.',
+    codeTitle: 'Connect a device',
+    codeIntro: 'Enter the code the game shows.',
+    codeGo: 'Connect',
+    codeDone: 'Done. The device is signed in. You can close this window.',
+    codeBad: 'The code is wrong or expired.',
+    codeLogin: 'Sign in first.',
+    appBack: 'Back to the game',
+    appHint: 'The TrueGames app did not open this link. Tap here to continue in the browser.',
+    privacy: 'Privacy',
+    privacyText: 'truegames-id stores per account only: a random account ID, hashes of your sign-ins (not reversible), the public keys of your passkeys, and the dates of creation and last use. No name, no email, no tracking, no cookies except the session on this site. Each game gets its own pseudonym; games cannot link you across games. “Delete account” removes everything at once. Runs on Cloudflare Workers.',
+    error: 'That did not work ({code}).',
+    errLoginInUse: 'This sign-in already belongs to another account.',
+    errRate: 'Too many new accounts from this address. Please try again later.',
+  },
+};
+
+export function pickLang(header) {
+  for (const part of String(header || '').split(',')) {
+    const l = part.trim().slice(0, 2).toLowerCase();
+    if (l === 'de' || l === 'en') return l;
+  }
+  return 'en';
+}
+
+export function tr(lang, key, vars = {}) {
+  return String(TEXTS[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+}

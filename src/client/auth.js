@@ -1,0 +1,110 @@
+// Anmeldung im Spiel über truegames-id (docs/architektur.md, Kapitel 6.1 und 6.2).
+// Das Sitzungs-Token liegt in localStorage. PKCE-Verifier und state liegen in sessionStorage.
+import { randomId, pkceChallenge } from '../shared/crypto.js';
+
+const TOKEN_KEY = 'truegames.session.v1';
+const FLOW_KEY = 'truegames.login.v1';
+const REFRESH_MS = 24 * 3600 * 1000;
+
+export function createAuth({
+  base = globalThis.location?.origin,
+  storage = globalThis.localStorage,
+  session = globalThis.sessionStorage,
+  fetchImpl = (...a) => globalThis.fetch(...a),
+  navigate = (url) => { globalThis.location.href = url; },
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+} = {}) {
+  let cfg = null;
+  const listeners = new Set();
+  const read = () => { try { return JSON.parse(storage?.getItem(TOKEN_KEY) || 'null'); } catch { return null; } };
+  const write = (v) => {
+    try { if (v) storage?.setItem(TOKEN_KEY, JSON.stringify(v)); else storage?.removeItem(TOKEN_KEY); } catch { /* voll */ }
+    for (const fn of listeners) fn(v ? { pid: v.pid } : null);
+  };
+  const post = async (path, body) => {
+    const r = await fetchImpl(`${base}/api/v1/auth/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || `http_${r.status}`); e.code = j.error; e.status = r.status; throw e; }
+    return j;
+  };
+  const save = (j) => { write({ token: j.token, pid: j.pid, exp: j.exp, at: Date.now() }); return { pid: j.pid }; };
+
+  const api = {
+    /** { enabled, idUrl, client }; bei Fehlern { enabled: false }. */
+    async config() {
+      if (cfg) return cfg;
+      try {
+        const r = await fetchImpl(`${base}/api/v1/auth/config`);
+        cfg = r.ok ? await r.json() : { enabled: false };
+      } catch { cfg = { enabled: false }; }
+      return cfg;
+    },
+    /** Aktuelles Token oder null (abgelaufene Tokens zählen nicht). */
+    token() { const v = read(); return v && v.exp > Date.now() ? v.token : null; },
+    user() { const v = read(); return v && v.exp > Date.now() ? { pid: v.pid } : null; },
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    /** Zur Anmeldeseite von truegames-id. back: Hash-Route nach der Anmeldung. app: TrueGames-App (Custom Tab). */
+    async login({ back = '#/', app = false } = {}) {
+      const c = await api.config();
+      if (!c.enabled) throw new Error('auth_disabled');
+      const state = randomId(24);
+      const verifier = randomId(48);
+      session?.setItem(FLOW_KEY, JSON.stringify({ state, verifier, back }));
+      const u = new URL('/login', c.idUrl);
+      u.searchParams.set('client', c.client);
+      u.searchParams.set('state', state);
+      u.searchParams.set('challenge', await pkceChallenge(verifier));
+      if (app) u.searchParams.set('app', '1');
+      navigate(u.toString());
+    },
+    /** Rücksprung #/anmeldung?code=…&state=… einlösen. Liefert { pid, back } oder wirft. */
+    async complete(params) {
+      const flow = (() => { try { return JSON.parse(session?.getItem(FLOW_KEY) || 'null'); } catch { return null; } })();
+      session?.removeItem(FLOW_KEY);
+      const code = params.get('code');
+      const state = params.get('state');
+      if (!flow || !code || state !== flow.state) throw new Error('bad_state');
+      const j = await post('exchange', { code, verifier: flow.verifier });
+      return { ...save(j), back: flow.back || '#/' };
+    },
+    /**
+     * Geräte-Code (Rückfall für WebViews). Liefert { userCode, url, done }.
+     * done ist ein Promise mit { pid } oder wirft 'expired' bzw. 'cancelled'.
+     */
+    async device() {
+      const d = await post('device');
+      let stop = false;
+      const done = (async () => {
+        const until = Date.now() + d.expiresIn * 1000;
+        while (!stop && Date.now() < until) {
+          await sleep(d.interval * 1000);
+          if (stop) break;
+          const r = await post('device/poll', { deviceCode: d.deviceCode }).catch((e) => ({ status: e.status === 429 ? 'pending' : 'error' }));
+          if (r.status === 'ok') return save(r);
+          if (r.status === 'expired') throw new Error('expired');
+        }
+        throw new Error(stop ? 'cancelled' : 'expired');
+      })();
+      return { userCode: d.userCode, url: d.url, done, cancel: () => { stop = true; } };
+    },
+    /** Token verlängern (höchstens einmal am Tag). Abgelehnt → abgemeldet. */
+    async refresh({ force = false } = {}) {
+      const v = read();
+      if (!v) return null;
+      if (v.exp <= Date.now()) { write(null); return null; }
+      if (!force && Date.now() - (v.at || 0) < REFRESH_MS) return { pid: v.pid };
+      try { return save(await post('refresh', { token: v.token })); }
+      catch (e) { if (e.status === 401) write(null); return e.status === 401 ? null : { pid: v.pid }; }
+    },
+    logout() { write(null); },
+    /** Online-Partien des Kontos (alle Geräte): [{ code, seats, at }]. */
+    async myGames() {
+      const t = api.token();
+      if (!t) return [];
+      const r = await fetchImpl(`${base}/api/v1/me/games`, { headers: { authorization: `Bearer ${t}` } });
+      if (r.status === 401) { write(null); return []; }
+      return r.ok ? (await r.json()).games : [];
+    },
+  };
+  return api;
+}

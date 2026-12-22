@@ -1,6 +1,6 @@
 # TrueGames CoreService – Architektur
 
-Stand: 22.12.2026 · Status: v0.3.0 (M4 und Teile von M5, ohne Anmeldung) umgesetzt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: v0.4.0 (M3a mit `truegames-id`) umgesetzt, `truegames-id` noch nicht deployt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md).
 
@@ -209,6 +209,13 @@ Die KI zieht online im Alarm des `GameRoom`, 600 ms nach dem letzten Zug. Ein un
 9. Der Spiel-Worker gibt ein Sitzungs-Token zurück: `pid`, Ablauf nach 30 Tagen, signiert mit HMAC-SHA-256. Die Seite legt es in `localStorage` ab.
 
 Jedes Spiel sieht pro Person ein anderes `pid`. Spiele können Personen also nicht über Spiele hinweg verknüpfen.
+
+Umsetzung (v0.4.0):
+
+- Das Service Binding nutzt RPC auf die Klasse `IdService` (`token`, `device`, `poll`, `check`). Diese Klasse ist über das Internet nicht erreichbar.
+- `truegames-id` gibt dem Spiel neben `pid` einen verschlüsselten Konto-Verweis `ref` (AES-GCM). Das Spiel legt ihn ins Sitzungs-Token und nutzt ihn nur für `check`. So sieht kein Spiel die Konto-ID.
+- Die Seiten von `truegames-id` halten die Anmeldung 30 Tage im Cookie `tg_sid` (HttpOnly, Secure, SameSite=Lax). „Überall abmelden“ erhöht eine Epoche im Konto; ältere Cookies und Tokens gelten dann nicht mehr.
+- Schutz: PKCE (S256), Einmal-Codes 60 s, `state` und Nonce-Cookie bei OAuth, Origin-Prüfung und CSRF-Feld bei POST, Einmal-Challenge bei Passkeys, höchstens 10 neue Konten pro Adress-Hash und Stunde.
 
 ### 6.2 Anmelden in der TrueGames-App
 

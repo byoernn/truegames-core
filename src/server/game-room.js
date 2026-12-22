@@ -5,6 +5,7 @@ import { RoomLogic } from './room-logic.js';
 import { sqliteStore } from './sqlite-store.js';
 import { sha256 } from '../shared/protocol.js';
 import { PluginError } from '../shared/engine.js';
+import { verify } from '../shared/crypto.js';
 
 /** Liefert die Klasse GameRoom für ein Plugin: `export class GameRoom extends createGameRoom(plugin) {}` */
 export function createGameRoom(plugin, { limits } = {}) {
@@ -18,6 +19,8 @@ export function createGameRoom(plugin, { limits } = {}) {
         hash: sha256,
         setAlarm: (at) => (at == null ? ctx.storage.deleteAlarm() : ctx.storage.setAlarm(at)),
         limits,
+        verifyToken: async (token) => (env.SESSION_SECRET ? (await verify(env.SESSION_SECRET, 'session', token))?.pid ?? null : null),
+        directory: env.GATE ? { link: (pid, code, seats) => gate(env).link(pid, code, seats), unlink: (code, pid) => gate(env).unlink(code, pid) } : null,
       });
       this.nextId = 0;
       // ping beantwortet die Laufzeit selbst, ohne das Objekt zu wecken.
@@ -81,6 +84,8 @@ export function createGameRoom(plugin, { limits } = {}) {
     }
   };
 }
+
+const gate = (env) => env.GATE.get(env.GATE.idFromName('gate'));
 
 // Ein Attachment pro Socket im Speicher; nach dem Aufwachen aus dem Attachment gelesen.
 const cache = new WeakMap();

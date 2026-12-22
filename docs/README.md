@@ -5,6 +5,7 @@ Stand: 22.12.2026
 | Datei | Inhalt |
 | --- | --- |
 | [architektur.md](architektur.md) | Architektur von Kern und `truegames-id` nach arc42 |
+| [betrieb.md](betrieb.md) | `truegames-id` einrichten, Anbieter, Bindung im Spiel |
 | [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md) | Spielbeschreibung Käsekästchen, im Repo `kaesekaestchen` |
 | [schreibregeln.md](schreibregeln.md) | Aufbau und Schreibregeln für die Doku aller TrueGames-Repos |
 | [versionen.md](versionen.md) | Versionen und Releases: `version.txt`, `CHANGELOG.md`, Action legt Tag an (für alle Repos) |
@@ -16,3 +17,7 @@ Stand: 22.12.2026
 - [ ] Google-Test mit der Search Console: Wird `truegames-id.byoernn.workers.dev` als autorisierte Domain akzeptiert? GitHub, Discord und Microsoft gehen laut Doku (Recherche in `architektur.md`, 8.1). Den Test macht der Inhaber im eigenen Google-Konto, sobald `truegames-id` läuft.
 - [ ] Fingerprint von `io.github.byoernn.truegames` für `assetlinks.json` eintragen, sobald die App in der Play Console liegt (Play App Signing).
 - [ ] Format-Dateien `truegames.progress` im Repo `truegames-catalog` sind noch nicht gepusht (wartet auf Freigabe des Inhabers).
+- [ ] `truegames-id` deployen und Secrets setzen (Inhaber, docs/betrieb.md). Danach Google-Test mit der Search Console.
+- [ ] Konto löschen: Laufende Partien zeigen den Sitz noch nicht als aufgegeben. Das Spiel merkt das Löschen erst beim Verlängern des Tokens.
+- [ ] Partien nur mit Angemeldeten: Sicherheitsfrist 180 Tage ohne Zug, bis das Auslagern (M5) fertig ist. Entscheidung des Inhabers offen.
+- [ ] Passkey-Attestation wird nicht geprüft (Attestation „none“). Das reicht für Anmeldungen.

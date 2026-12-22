@@ -25,12 +25,13 @@ export class RemoteRoom {
    * @param {string} cfg.base       Basis-URL des Spiels, z. B. https://kaesekaestchen.byoernn.workers.dev
    * @param {object} cfg.keys       Speicher für Sitz-Schlüssel: get(code) → string[], add(code, key)
    */
-  constructor({ plugin, code, base, keys, WebSocketImpl = globalThis.WebSocket, setTimer = setTimeout, clearTimer = clearTimeout, backoff = [500, 1000, 2000, 5000, 10000] }) {
+  constructor({ plugin, code, base, keys, auth = null, WebSocketImpl = globalThis.WebSocket, setTimer = setTimeout, clearTimer = clearTimeout, backoff = [500, 1000, 2000, 5000, 10000] }) {
     this.kind = 'remote';
     this.plugin = plugin;
     this.code = code;
     this.base = base.replace(/\/$/, '');
     this.keys = keys;
+    this.auth = auth; // optional: { token() } aus createAuth
     this.WebSocketImpl = WebSocketImpl;
     this.setTimer = (fn, ms) => setTimer(fn, ms);
     this.clearTimer = (id) => clearTimer(id);
@@ -48,18 +49,19 @@ export class RemoteRoom {
   #rejectReady;
 
   /** Neue Online-Partie anlegen. Sitze 'here' bekommen einen Schlüssel auf diesem Gerät. */
-  static async create({ plugin, base, keys, options, seats, fetchImpl = globalThis.fetch, ...deps }) {
+  static async create({ plugin, base, keys, options, seats, fetchImpl = globalThis.fetch, auth = null, ...deps }) {
     const seatKeys = {};
     seats.forEach((s, i) => { if (s.kind === 'here') seatKeys[i] = newSeatKey(); });
+    const token = auth?.token?.();
     const res = await fetchImpl(`${base.replace(/\/$/, '')}/api/v1/games`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ options, seats, seatKeys }),
     });
     const out = await res.json().catch(() => ({ error: 'server_error' }));
     if (!res.ok || out.error) throw Object.assign(new Error(out.error || 'server_error'), { code: out.error || 'server_error' });
     for (const k of Object.values(seatKeys)) keys.add(out.code, k);
-    return new RemoteRoom({ plugin, code: out.code, base, keys, ...deps }).connect();
+    return new RemoteRoom({ plugin, code: out.code, base, keys, auth, ...deps }).connect();
   }
 
   /** Vorschau einer Partie ohne Verbindung (für den Einladungslink). */
@@ -79,7 +81,7 @@ export class RemoteRoom {
       this.attempt = 0;
       if (this.pinger) clearInterval(this.pinger);
       this.pinger = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"ping"}'); }, 25000);
-      this.#send({ t: 'hello', seatKeys: this.keys.get(this.code), client: { plugin: this.plugin.version } });
+      this.#send(this.#hello());
     });
     ws.addEventListener('message', (ev) => this.#onMessage(typeof ev.data === 'string' ? ev.data : ''));
     ws.addEventListener('close', (ev) => this.#onClose(ev.code));
@@ -122,6 +124,16 @@ export class RemoteRoom {
     this.keys.add(this.code, seatKey);
     return this.#send({ t: 'join', seat, name, seatKey, color });
   }
+  /** Angemeldet: Gastsitze dieses Geräts an das Konto binden (gilt danach auf allen Geräten). */
+  claimAll() {
+    if (!this.auth?.token?.()) return 0;
+    let n = 0;
+    for (const seatKey of this.keys.get(this.code)) {
+      for (const seat of this.mine) { this.#send({ t: 'claim', seat, seatKey }); n++; }
+    }
+    return n;
+  }
+  get account() { return !!this.data.account; }
   leave(seat) { return this.#send({ t: 'leave', seat }); }
   kick(seat) { return this.#send({ t: 'kick', seat }); }
   rename(seat, name) { return this.#send({ t: 'rename', seat, name }); }
@@ -137,7 +149,7 @@ export class RemoteRoom {
     const seats = this.data.seats.map((s) => (s.kind === 'ai' ? { kind: 'ai', level: s.level, name: s.name }
       : this.mine.includes(s.seat) ? { kind: 'here', name: s.name } : { kind: 'invite' }));
     const next = await RemoteRoom.create({
-      plugin: this.plugin, base: this.base, keys: this.keys, options: { ...this.data.options, ...options }, seats, fetchImpl,
+      plugin: this.plugin, base: this.base, keys: this.keys, auth: this.auth, options: { ...this.data.options, ...options }, seats, fetchImpl,
       WebSocketImpl: this.WebSocketImpl, setTimer: this.setTimer, clearTimer: this.clearTimer, backoff: this.backoff,
     });
     await next.ready;
@@ -150,7 +162,7 @@ export class RemoteRoom {
     const code = this.data.rematch;
     if (!code) throw Object.assign(new Error('no_rematch'), { code: 'no_rematch' });
     const mine = this.mine.map((i) => ({ seat: i, name: this.data.seats[i]?.name }));
-    const next = await new RemoteRoom({ plugin: this.plugin, code, base: this.base, keys: this.keys, WebSocketImpl: this.WebSocketImpl, setTimer: this.setTimer, clearTimer: this.clearTimer, backoff: this.backoff }).connect().ready;
+    const next = await new RemoteRoom({ plugin: this.plugin, code, base: this.base, keys: this.keys, auth: this.auth, WebSocketImpl: this.WebSocketImpl, setTimer: this.setTimer, clearTimer: this.clearTimer, backoff: this.backoff }).connect().ready;
     for (const m of mine) {
       if (next.mine.includes(m.seat) || next.seats[m.seat]?.status !== 'open') continue;
       await new Promise((resolve) => {
@@ -171,6 +183,11 @@ export class RemoteRoom {
 
   // ---------- intern ----------
 
+  #hello() {
+    const token = this.auth?.token?.();
+    return { t: 'hello', seatKeys: this.keys.get(this.code), client: { plugin: this.plugin.version }, ...(token ? { token } : {}) };
+  }
+
   #mySeat() {
     return this.data.active.find((s) => this.mine.includes(s)) ?? this.mine[0];
   }
@@ -183,7 +200,7 @@ export class RemoteRoom {
 
   #apply(msg) {
     const d = this.data;
-    for (const k of ['status', 'seq', 'view', 'active', 'result', 'canUndo', 'seats', 'host', 'options', 'rematch']) if (k in msg) d[k] = msg[k];
+    for (const k of ['status', 'seq', 'view', 'active', 'result', 'canUndo', 'seats', 'host', 'options', 'rematch', 'account', 'spontan']) if (k in msg) d[k] = msg[k];
     if ('you' in msg) d.you = msg.you;
   }
 
@@ -238,7 +255,7 @@ export class RemoteRoom {
         this.events.emit('deleted', {});
         break;
       case 'error':
-        if (msg.code === 'stale_seq') this.#send({ t: 'hello', seatKeys: this.keys.get(this.code), client: { plugin: this.plugin.version } });
+        if (msg.code === 'stale_seq') this.#send(this.#hello());
         if (msg.code === 'update_required') this.closed = true;
         this.events.emit('error', { code: msg.code, ref: msg.ref });
         break;

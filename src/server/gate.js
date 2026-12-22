@@ -4,6 +4,9 @@ import { DurableObject } from 'cloudflare:workers';
 
 export const GATE_LIMITS = {
   spontan: { max: 5, windowMs: 3600 * 1000 }, // neue Spontan-Partien pro Adress-Hash und Stunde
+  account: { max: 10, windowMs: 3600 * 1000 }, // neue Partien pro pid und Stunde
+  accountDay: { max: 50, windowMs: 24 * 3600 * 1000 }, // neue Partien pro pid und Tag
+  exchange: { max: 30, windowMs: 3600 * 1000 }, // Anmeldungen und Geräte-Codes pro Adress-Hash und Stunde
   unknown: { max: 30, windowMs: 3600 * 1000 }, // Abfragen unbekannter Codes pro Adress-Hash und Stunde
 };
 
@@ -12,6 +15,7 @@ export class Gate extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS buckets (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS players (pid TEXT NOT NULL, code TEXT NOT NULL, seats TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (pid, code))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS daily (day TEXT NOT NULL, kind TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (day, kind))');
   }
 
@@ -36,6 +40,18 @@ export class Gate extends DurableObject {
   async count(kind) {
     const day = new Date().toISOString().slice(0, 10);
     this.sql.exec('INSERT INTO daily (day, kind, count) VALUES (?, ?, 1) ON CONFLICT(day, kind) DO UPDATE SET count = count + 1', day, kind);
+  }
+
+  // ---------- Verzeichnis für „Meine Partien“ (pid → Codes) ----------
+  async link(pid, code, seats) {
+    this.sql.exec('INSERT INTO players (pid, code, seats, at) VALUES (?, ?, ?, ?) ON CONFLICT(pid, code) DO UPDATE SET seats = excluded.seats, at = excluded.at', pid, code, JSON.stringify(seats), Date.now());
+  }
+  async unlink(code, pid) {
+    if (pid) this.sql.exec('DELETE FROM players WHERE code = ? AND pid = ?', code, pid);
+    else this.sql.exec('DELETE FROM players WHERE code = ?', code);
+  }
+  async list(pid) {
+    return this.sql.exec('SELECT code, seats, at FROM players WHERE pid = ? ORDER BY at DESC LIMIT 100', pid).toArray().map((r) => ({ code: r.code, seats: JSON.parse(r.seats), at: r.at }));
   }
 
   #cleanup(now) {

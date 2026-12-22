@@ -6,6 +6,7 @@ import { inlineAi, workerAi } from './ai.js';
 
 export { LocalRoom } from './local-room.js';
 export { RemoteRoom, seatKeyStore } from './remote-room.js';
+export { createAuth } from './auth.js';
 export { checkName, sameName, MAX_NAME } from '../shared/names.js';
 export { CORE_VERSION } from '../shared/engine.js';
 
@@ -16,8 +17,9 @@ export { CORE_VERSION } from '../shared/engine.js';
  * @param {object} [cfg.room]  Einstellungen für LocalRoom (aiDelay, budgetMs, Timer)
  * @param {string} [cfg.base]  Basis-URL des Spiel-Servers; Standard: Herkunft der Seite
  * @param {object} [cfg.keys]  Speicher für Sitz-Schlüssel; Standard: localStorage
+ * @param {object} [cfg.auth]  Anmeldung aus createAuth(); ohne sie spielt das Gerät online als Gast
  */
-export function createCore({ plugin, pluginUrl, room = {}, base = globalThis.location?.origin, keys, remote = {} }) {
+export function createCore({ plugin, pluginUrl, room = {}, base = globalThis.location?.origin, keys, remote = {}, auth = null }) {
   validatePlugin(plugin);
   const canWorker = typeof Worker !== 'undefined' && pluginUrl;
   const ai = plugin.ai ? (canWorker ? workerAi(plugin, pluginUrl) : inlineAi(plugin)) : null;
@@ -30,14 +32,14 @@ export function createCore({ plugin, pluginUrl, room = {}, base = globalThis.loc
     /** Neue Partie. Mit Einladen-Sitz online (RemoteRoom), sonst lokal (LocalRoom). */
     async createRoom({ options, seats, seed }) {
       if (seats.some((s) => s.kind === 'invite')) {
-        const room = await RemoteRoom.create({ plugin, base, keys: keyStore(), options, seats, ...remote });
+        const room = await RemoteRoom.create({ plugin, base, keys: keyStore(), auth, options, seats, ...remote });
         return room.ready;
       }
       return LocalRoom.create(plugin, { options, seats, seed }, deps);
     },
     /** Online-Partie über ihren Code öffnen (Einladungslink oder Wiedereinstieg). */
     async joinRoom(code) {
-      return new RemoteRoom({ plugin, code, base, keys: keyStore(), ...remote }).connect().ready;
+      return new RemoteRoom({ plugin, code, base, keys: keyStore(), auth, ...remote }).connect().ready;
     },
     /** Vorschau einer Online-Partie ohne Verbindung. */
     previewRoom(code) {
@@ -48,6 +50,11 @@ export function createCore({ plugin, pluginUrl, room = {}, base = globalThis.loc
       return keyStore().codes();
     },
     /** Gespeicherte lokale Partie wieder öffnen. */
+    /** Online-Partien des Kontos auf allen Geräten (nur angemeldet). */
+    async myAccountGames() {
+      return auth ? auth.myGames() : [];
+    },
+    auth,
     restoreRoom(snapshot) {
       return LocalRoom.restore(plugin, snapshot, deps);
     },

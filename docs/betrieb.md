@@ -1,0 +1,60 @@
+# Betrieb
+
+Dieses Dokument beschreibt, wie der Inhaber `truegames-id` und die Anmeldung in einem Spiel einrichtet. Alle Schritte im Cloudflare-Dashboard und bei den Anbietern macht nur der Inhaber.
+
+## 1. `truegames-id` anlegen
+
+1. Cloudflare-Dashboard → Workers & Pages → Create → Import a repository → `byoernn/truegames-core`.
+2. Projektname `truegames-id`. Build: Root directory leer lassen. Deploy command: `npx wrangler deploy --config id/wrangler.toml`.
+3. Nach dem ersten Deploy läuft der Worker unter `https://truegames-id.byoernn.workers.dev`. `/health` muss `{"ok":true,...}` liefern.
+4. Secrets setzen (Worker → Settings → Variables and Secrets, Typ Secret, je ein Zufallswert ab 32 Zeichen):
+
+| Secret | Zweck |
+| --- | --- |
+| `ID_SECRET` | Signiert Sitzungen, Abläufe und Konto-Verweise |
+| `PEPPER` | Login-Hashes und Adress-Hashes |
+| `PID_SECRET` | Pseudonym `pid` pro Spiel |
+
+Ohne diese drei Secrets antwortet `truegames-id` mit 503 (`not_configured`). Wer ein Secret später ändert, macht alle Konten unbrauchbar (`PEPPER`, `PID_SECRET`) oder meldet alle ab (`ID_SECRET`).
+
+Zufallswerte erzeugen: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+
+## 2. Anbieter einrichten
+
+Jeder Anbieter ist optional. Ohne Client-ID und Secret zeigt die Anmeldeseite ihn nicht. Passkeys gehen immer.
+
+| Anbieter | Wo | Rücksprung-Adresse | Secrets |
+| --- | --- | --- | --- |
+| GitHub | github.com → Settings → Developer settings → OAuth Apps → New | `https://truegames-id.byoernn.workers.dev/cb/github` | `GITHUB_ID`, `GITHUB_SECRET` |
+| Discord | discord.com/developers → Applications → New → OAuth2 → Redirects | `https://truegames-id.byoernn.workers.dev/cb/discord` | `DISCORD_ID`, `DISCORD_SECRET` |
+| Microsoft | entra.microsoft.com → App registrations → New, „Accounts in any organizational directory and personal Microsoft accounts“, Plattform Web | `https://truegames-id.byoernn.workers.dev/cb/microsoft` | `MICROSOFT_ID`, `MICROSOFT_SECRET` |
+| Google | console.cloud.google.com → APIs & Services → Credentials → OAuth client ID (Web) | `https://truegames-id.byoernn.workers.dev/cb/google` | `GOOGLE_ID`, `GOOGLE_SECRET` |
+
+Für Google zuerst die Domain prüfen (architektur.md, Kapitel 8.1): In der Search Console die URL-Präfix-Eigenschaft `https://truegames-id.byoernn.workers.dev/` anlegen, Methode „HTML-Datei“. Den Dateinamen ohne `.html` als Variable `GOOGLE_VERIFICATION` setzen (Typ Text). Der Worker liefert die Datei dann aus. Startseite und Datenschutz liegen unter `/` und `/datenschutz`.
+
+## 3. Spiel an `truegames-id` binden
+
+Erst wenn `truegames-id` läuft. Sonst scheitert der Deploy des Spiels an der fehlenden Bindung.
+
+1. In `wrangler.toml` des Spiels ergänzen:
+
+```toml
+[vars]
+ID_URL = "https://truegames-id.byoernn.workers.dev"
+
+[[services]]
+binding = "ID"
+service = "truegames-id"
+entrypoint = "IdService"
+```
+
+2. Secret `SESSION_SECRET` (Zufallswert ab 32 Zeichen) im Worker des Spiels setzen.
+3. Das Spiel muss in `CLIENTS` von `id/wrangler.toml` mit seiner Origin stehen.
+
+Ohne `ID`, `ID_URL` oder `SESSION_SECRET` meldet `/api/v1/auth/config` `enabled: false`. Das Spiel zeigt dann keine Anmeldung und läuft wie bisher mit Gast-Partien.
+
+## 4. Prüfen
+
+- `https://truegames-id.byoernn.workers.dev/health` → `ok`.
+- `https://<spiel>/api/v1/auth/config` → `enabled: true`.
+- Im Spiel „Anmelden“ → Anbieter oder Passkey → zurück im Spiel, angemeldet.

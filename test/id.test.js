@@ -1,0 +1,247 @@
+// truegames-id und Anmeldung im Spiel, in workerd (Miniflare): OAuth (gefälschter Anbieter), Passkey,
+// Kontoseite, Geräte-Code, Service Binding, Sitze an pid, „Meine Partien“, claim.
+import { test as nodeTest, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+const Miniflare = await import('miniflare').then((m) => m.Miniflare, () => null);
+const test = Miniflare ? nodeTest : (name, fn) => nodeTest(name, { skip: 'miniflare fehlt (npm install)' }, fn);
+import plugin from '../examples/zahlenraten/plugin.js';
+import { RemoteRoom } from '../src/client/remote-room.js';
+import { createAuth } from '../src/client/auth.js';
+import { randomId, pkceChallenge, sign } from '../src/shared/crypto.js';
+import { softAuthenticator } from './helpers/authenticator.js';
+
+const ID = 'http://id.test';
+const root = new URL('..', import.meta.url).pathname;
+const common = { modules: true, modulesRoot: root, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], compatibilityDate: '2025-12-01' };
+let mf, base;
+
+before(async () => {
+  if (!Miniflare) return;
+  mf = new Miniflare({
+    port: 0,
+    workers: [
+      {
+        ...common, name: 'game', scriptPath: new URL('./fixtures/worker.js', import.meta.url).pathname,
+        durableObjects: { ROOM: { className: 'GameRoom', useSQLite: true }, GATE: { className: 'Gate', useSQLite: true } },
+        bindings: { SESSION_SECRET: 's'.repeat(32), ID_URL: ID },
+        serviceBindings: { ID: { name: 'id', entrypoint: 'IdService' } },
+      },
+      {
+        ...common, name: 'id', scriptPath: new URL('./fixtures/id-worker.js', import.meta.url).pathname, routes: ['id.test/*'],
+        durableObjects: {
+          ACCOUNT: { className: 'Account', useSQLite: true }, LOGIN_INDEX: { className: 'LoginIndex', useSQLite: true },
+          TICKET: { className: 'Ticket', useSQLite: true }, LIMITER: { className: 'Limiter', useSQLite: true },
+        },
+        bindings: {
+          ID_SECRET: 'i'.repeat(32), PEPPER: 'p'.repeat(32), PID_SECRET: 'q'.repeat(32),
+          CLIENTS: JSON.stringify({ zahlenraten: 'https://game.test' }),
+          GITHUB_ID: 'gh-id', GITHUB_SECRET: 'gh-secret',
+          PROVIDER_OVERRIDES: JSON.stringify({ github: { authorize: 'http://provider.test/authorize', token: 'http://provider.test/token', user: 'http://provider.test/user' } }),
+          ANDROID_APPS: JSON.stringify([{ package: 'io.github.byoernn.truegames.github', sha256: ['71:CB'] }]),
+        },
+        outboundService: 'provider',
+      },
+      { ...common, name: 'provider', scriptPath: new URL('./fixtures/fake-provider.js', import.meta.url).pathname },
+    ],
+  });
+  base = (await mf.ready).toString().replace(/\/$/, '');
+});
+after(async () => { await mf?.dispose(); });
+
+// Kleiner Browser für truegames-id: Cookies pro Instanz, keine automatischen Weiterleitungen.
+function browser() {
+  const jar = new Map();
+  const go = async (path, init = {}) => {
+    const headers = new Headers(init.headers);
+    if (jar.size) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
+    if (init.method === 'POST' && !headers.has('origin')) headers.set('origin', ID);
+    const res = await mf.dispatchFetch(path.startsWith('http') ? path : ID + path, { ...init, headers, redirect: 'manual' });
+    for (const c of res.headers.getSetCookie?.() ?? []) {
+      const [kv, ...attrs] = c.split(';');
+      const [k, v] = kv.split('=');
+      if (attrs.some((a) => a.trim() === 'Max-Age=0')) jar.delete(k); else jar.set(k, v);
+    }
+    return res;
+  };
+  return { go, jar };
+}
+const flowOf = (html) => html.match(/data-flow="([^"]+)"/)[1].replace(/&amp;/g, '&');
+const csrfOf = (html) => html.match(/name="csrf" value="([^"]+)"/)[1];
+
+async function githubLogin(b, start, user) {
+  // Folgt Weiterleitungen bis zur Anmeldeseite oder zum Anbieter; meldet dort als `user` an.
+  let res = await b.go(start);
+  for (let i = 0; i < 4; i++) {
+    const loc = res.headers.get('location');
+    if (res.status !== 302 || !loc) break;
+    if (loc.startsWith('http://provider.test/')) {
+      const auth = new URL(loc);
+      assert.equal(auth.searchParams.get('scope'), null);
+      assert.equal(auth.searchParams.get('redirect_uri'), `${ID}/cb/github`);
+      return b.go(`/cb/github?code=code-${user}&state=${encodeURIComponent(auth.searchParams.get('state'))}`);
+    }
+    if (!loc.startsWith('/login') && !loc.startsWith('/start')) return res; // schon angemeldet: Ziel erreicht
+    res = await b.go(loc);
+  }
+  if (res.status === 302) return res;
+  const f = flowOf(await res.text());
+  return githubLogin(b, `/start/github?f=${encodeURIComponent(f)}`, user);
+}
+
+async function gameLogin(b, user) {
+  const verifier = randomId(48);
+  const state = randomId(24);
+  const res = await githubLogin(b, `/login?client=zahlenraten&state=${state}&challenge=${await pkceChallenge(verifier)}`, user);
+  assert.equal(res.status, 302);
+  const to = new URL(res.headers.get('location').replace('#/anmeldung?', '?'));
+  assert.equal(to.origin, 'https://game.test');
+  assert.equal(to.searchParams.get('state'), state);
+  return { code: to.searchParams.get('code'), verifier };
+}
+const exchange = (body) => fetch(`${base}/api/v1/auth/exchange`, { method: 'POST', body: JSON.stringify(body) });
+
+test('Konfiguration und assetlinks', async () => {
+  assert.deepEqual(await (await fetch(`${base}/api/v1/auth/config`)).json(), { enabled: true, idUrl: ID, client: 'zahlenraten' });
+  const al = await (await mf.dispatchFetch(`${ID}/.well-known/assetlinks.json`)).json();
+  assert.equal(al[0].target.package_name, 'io.github.byoernn.truegames.github');
+  const lp = await mf.dispatchFetch(`${ID}/login?client=fremd&state=${'x'.repeat(20)}&challenge=${'y'.repeat(43)}`);
+  assert.equal(lp.status, 400);
+  assert.match(lp.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+});
+
+test('OAuth: Code mit PKCE einlösen, nur einmal, pid stabil und pro Person verschieden', async () => {
+  const a = browser();
+  const { code, verifier } = await gameLogin(a, 'u1');
+  assert.equal((await exchange({ code, verifier: randomId(48) })).status, 400); // falscher Verifier verbraucht den Code
+  const again = await gameLogin(a, 'u1'); // Sitzung auf truegames-id: direkt zurück
+  const r = await exchange(again);
+  assert.equal(r.status, 200);
+  const t1 = await r.json();
+  assert.match(t1.pid, /^[\w-]{43}$/);
+  assert.equal((await exchange(again)).status, 400); // Einmal-Code
+  const t1b = await (await exchange(await gameLogin(browser(), 'u1'))).json();
+  assert.equal(t1b.pid, t1.pid);
+  const t2 = await (await exchange(await gameLogin(browser(), 'u2'))).json();
+  assert.notEqual(t2.pid, t1.pid);
+  assert.ok(!JSON.stringify(t1).includes('42u1'));
+});
+
+test('Passkey: neues Konto, Anmeldung, Anbieter dazu, Kontoseite, überall abmelden, löschen', async () => {
+  const b = browser();
+  const auth = await softAuthenticator({ rpId: 'id.test', origin: ID });
+  const f = flowOf(await (await b.go((await b.go('/konto')).headers.get('location'))).text());
+  // Registrieren
+  let o = await (await b.go('/passkey/options', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'register', f }) })).json();
+  const reg = await auth.create({ challenge: o.challenge, userId: o.userId });
+  let fin = await b.go('/passkey/finish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: o.token, f, credential: reg }) });
+  assert.equal(fin.status, 200, await fin.clone().text());
+  assert.equal((await fin.json()).redirect, '/konto');
+  // Wiederholung derselben Challenge scheitert
+  assert.equal((await b.go('/passkey/finish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: o.token, f, credential: reg }) })).status, 400);
+  // Fremde Origin scheitert
+  assert.equal((await b.go('/passkey/options', { method: 'POST', headers: { origin: 'https://evil.test', 'content-type': 'application/json' }, body: '{}' })).status, 403);
+  // Anmelden in neuem Browser
+  const b2 = browser();
+  o = await (await b2.go('/passkey/options', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'login', f }) })).json();
+  const as = await auth.get({ challenge: o.challenge });
+  fin = await b2.go('/passkey/finish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: o.token, f, credential: as }) });
+  assert.equal(fin.status, 200);
+  // GitHub dazunehmen
+  let page = await (await b2.go('/konto')).text();
+  assert.match(page, /Passkey/);
+  const linked = await githubLogin(b2, `/start/github?f=${encodeURIComponent(flowOf(page))}`, 'u3');
+  assert.equal(linked.headers.get('location'), '/konto');
+  page = await (await b2.go('/konto')).text();
+  assert.match(page, /GitHub/);
+  // GitHub-Login u3 führt jetzt zu diesem Konto: gleiches pid wie über den Passkey
+  const viaGh = await (await exchange(await gameLogin(browser(), 'u3'))).json();
+  const viaPk = await (await exchange(await gameLogin(b2, 'egal'))).json();
+  assert.equal(viaGh.pid, viaPk.pid);
+  // Überall abmelden: alte Sitzung in b ist ungültig
+  const csrf = csrfOf(page);
+  const out = await b2.go('/konto/logout-all', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrf)}` });
+  assert.equal(out.status, 302);
+  assert.equal((await b.go('/konto')).status, 302);
+  // Wieder anmelden (GitHub u3) und Konto löschen; danach ist u3 ein neues Konto
+  const b3 = browser();
+  await githubLogin(b3, '/konto', 'u3');
+  page = await (await b3.go('/konto')).text();
+  const del = await b3.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(page))}` });
+  assert.equal(del.headers.get('location'), '/konto?done=deleted');
+  const fresh = await (await exchange(await gameLogin(browser(), 'u3'))).json();
+  assert.notEqual(fresh.pid, viaGh.pid);
+  // Ohne CSRF-Feld passiert nichts
+  const b4 = browser();
+  await githubLogin(b4, '/konto', 'u4');
+  assert.equal((await b4.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'csrf=x' })).headers.get('location'), '/konto?e=csrf');
+});
+
+test('Geräte-Code und Verlängern; gelöschtes Konto wird beim Verlängern abgemeldet', async () => {
+  const fetchImpl = (url, init) => fetch(url, init);
+  const auth = createAuth({ base, storage: memStorage(), session: memStorage(), fetchImpl, sleep: (ms) => new Promise((r) => setTimeout(r, 50)) });
+  const d = await auth.device();
+  assert.match(d.userCode, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  assert.equal(d.url, `${ID}/code`);
+  const b = browser();
+  const loginHref = (await (await b.go('/code')).text()).match(/href="(\/login\?f=[^"]+)"/)[1].replace(/&amp;/g, '&');
+  assert.equal((await githubLogin(b, loginHref, 'u5')).headers.get('location'), '/code');
+  const page = await (await b.go('/code')).text();
+  const done = await b.go('/code', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(page))}&user_code=${d.userCode.toLowerCase().replace('-', '')}` });
+  assert.match(await done.text(), /Fertig|Done/);
+  const me = await d.done.finally(() => d.cancel());
+  assert.match(me.pid, /^[\w-]{43}$/);
+  assert.equal(auth.user().pid, me.pid);
+  assert.deepEqual(await auth.refresh({ force: true }), { pid: me.pid });
+  // Konto löschen, dann ein Token mit altem Prüfzeitpunkt verlängern: abgelehnt
+  const p2 = await (await b.go('/konto')).text();
+  await b.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(p2))}` });
+  const tok = auth.token();
+  const data = JSON.parse(Buffer.from(tok.split('.')[0], 'base64url').toString());
+  const old = await sign('s'.repeat(32), 'session', { ...data, chk: Date.now() - 2 * 864e5 });
+  const r = await fetch(`${base}/api/v1/auth/refresh`, { method: 'POST', body: JSON.stringify({ token: old }) });
+  assert.equal(r.status, 401);
+});
+
+test('Sitze an pid: Partie auf Gerät A anlegen, auf Gerät B weiterspielen, Meine Partien, claim', async () => {
+  const tokA = await (await exchange(await gameLogin(browser(), 'u6'))).json();
+  const authA = { token: () => tokA.token };
+  const keysA = memKeys();
+  const host = await (await RemoteRoom.create({ plugin, base, keys: keysA, auth: authA, options: { max: 100 }, seats: [{ kind: 'here', name: 'Ana' }, { kind: 'invite' }] })).ready;
+  assert.deepEqual(host.mine, [0]);
+  assert.equal(host.info().account, true);
+  // Gast ohne Konto tritt bei
+  const gKeys = memKeys();
+  const guest = await new RemoteRoom({ plugin, code: host.code, base, keys: gKeys }).connect().ready;
+  guest.join(1, 'Ben');
+  await until(guest, (i) => i.you.includes(1));
+  assert.equal(guest.info().spontan, true);
+  // Gerät B desselben Kontos: keine Sitz-Schlüssel, trotzdem Sitz 0
+  const hostB = await new RemoteRoom({ plugin, code: host.code, base, keys: memKeys(), auth: authA }).connect().ready;
+  assert.deepEqual(hostB.mine, [0]);
+  const games = await (await fetch(`${base}/api/v1/me/games`, { headers: { authorization: `Bearer ${tokA.token}` } })).json();
+  assert.deepEqual(games.games.map((g) => [g.code, g.seats]), [[host.code, [0]]]);
+  assert.equal((await fetch(`${base}/api/v1/me/games`)).status, 401);
+  // Gast meldet sich an und bindet seinen Sitz: danach keine Spontan-Partie mehr, Sitz auf jedem Gerät
+  const tokG = await (await exchange(await gameLogin(browser(), 'u7'))).json();
+  guest.close();
+  const guest2 = await new RemoteRoom({ plugin, code: host.code, base, keys: gKeys, auth: { token: () => tokG.token } }).connect().ready;
+  assert.equal(guest2.claimAll(), 1);
+  await until(guest2, (i) => i.spontan === false);
+  const guestB = await new RemoteRoom({ plugin, code: host.code, base, keys: memKeys(), auth: { token: () => tokG.token } }).connect().ready;
+  assert.deepEqual(guestB.mine, [1]);
+  // Fremdes Token sieht keinen Sitz; gefälschtes Token wird ignoriert
+  const other = await new RemoteRoom({ plugin, code: host.code, base, keys: memKeys(), auth: { token: () => tokA.token.slice(0, -3) + 'AAA' } }).connect().ready;
+  assert.deepEqual(other.mine, []);
+  for (const r of [host, hostB, guest2, guestB, other]) r.close();
+});
+
+function memStorage() { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
+function memKeys() { const m = {}; return { get: (c) => m[c] ?? [], add: (c, k) => { (m[c] ??= []).push(k); }, codes: () => Object.keys(m) }; }
+function until(room, pred, ms = 5000) {
+  return new Promise((resolve, reject) => {
+    if (pred(room.info())) return resolve(room.info());
+    let off = () => {};
+    const t = setTimeout(() => { off(); reject(new Error('timeout')); }, ms);
+    off = room.on('state', (i) => { if (pred(i)) { clearTimeout(t); off(); resolve(i); } });
+  });
+}
