@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.0 – 22.12.2026
+
+- Revanche online: `RemoteRoom.rematch(options)` legt beim Gastgeber eine neue Partie mit denselben Sitzen an und meldet ihren Code (`rematch`). Gäste folgen mit `followRematch()` auf ihre alten Sitze.
+- Kurzreaktionen: höchstens eine pro 1,5 s und Gerät.
+- Vorschau (`GET /api/v1/games/:code`) nennt zusätzlich `active`, `seq` und `rematch`. Damit zeigt „Meine Partien“, wer dran ist.
+
 ## 0.2.0 – 22.12.2026
 
 - M4: Online-Teil ohne Anmeldung (Spontan-Partien mit Gast-Sitzen).

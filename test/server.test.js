@@ -103,8 +103,32 @@ test('KI zieht im Durable Object; Wiedereinstieg mit Sitz-Schlüssel', async () 
   stranger.close();
 });
 
+test('Revanche online: Gastgeber legt an, Gast folgt auf seinen Sitz', async () => {
+  const host = await (await RemoteRoom.create({ plugin, base, keys: memKeys(), options: { max: 100 }, seats: [{ kind: 'here', name: 'Ana' }, { kind: 'invite' }] })).ready;
+  const guest = await new RemoteRoom({ plugin, code: host.code, base, keys: memKeys() }).connect().ready;
+  guest.join(1, 'Ben');
+  await until(guest, (i) => i.you.includes(1));
+  await until(host, (i) => i.seats[1]?.name === 'Ben');
+  host.begin();
+  await until(host, (i) => i.status === 'running');
+  await until(guest, (i) => i.status === 'running');
+  host.resign(0);
+  await until(guest, (i) => i.status === 'ended');
+  await until(host, (i) => i.status === 'ended');
+  const next = await host.rematch();
+  assert.notEqual(next.code, host.code);
+  assert.deepEqual(next.mine, [0]);
+  await until(guest, (i) => i.rematch === next.code);
+  const g2 = await guest.followRematch();
+  assert.deepEqual(g2.mine, [1]);
+  await until(next, (i) => i.seats[1]?.name === 'Ben');
+  const pv = await RemoteRoom.preview({ base, code: host.code });
+  assert.equal(pv.rematch, next.code);
+  for (const r of [host, guest, next, g2]) r.close();
+});
+
 test('Gate: höchstens 5 neue Spontan-Partien pro Adresse und Stunde', async () => {
-  // Zwei Partien legten die Tests oben schon an (gleiche Adresse „local“).
+  // Drei Partien legten die Tests oben schon an (gleiche Adresse „local“), dazu die Revanche.
   const body = JSON.stringify({ options: {}, seats: [{ kind: 'here', name: 'A' }, { kind: 'invite' }], seatKeys: { 0: 'k'.repeat(32) } });
   const codes = [];
   for (let i = 0; i < 6; i++) codes.push((await fetch(`${base}/api/v1/games`, { method: 'POST', body })).status);
@@ -113,5 +137,5 @@ test('Gate: höchstens 5 neue Spontan-Partien pro Adresse und Stunde', async () 
 
 test('Health nennt die Versionen', async () => {
   const h = await (await fetch(`${base}/api/v1/health`)).json();
-  assert.deepEqual(h, { ok: true, core: '0.2.0', plugin: '1.0.0' });
+  assert.deepEqual(h, { ok: true, core: '0.3.0', plugin: '1.0.0' });
 });

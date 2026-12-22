@@ -18,6 +18,7 @@ const CLIENT = {
   markResigned: { seat: 'i' },
   react: { seat: 'i', id: 'i' },
   deleteGame: {},
+  rematch: { code: 's' },
   ping: {},
 };
 

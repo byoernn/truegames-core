@@ -5,7 +5,7 @@
 // Partie-Status: 'lobby' → 'running' → 'ended'
 import { createMatch, apply, replay, activeSeats, viewOf, chooseAi, normalizeSeats, PluginError } from '../shared/engine.js';
 import { checkName, sameName } from '../shared/names.js';
-import { parseClientMessage, REACTIONS } from '../shared/protocol.js';
+import { parseClientMessage, REACTIONS, isCode } from '../shared/protocol.js';
 
 export const LIMITS = {
   lobbyMs: 24 * 3600 * 1000, // Lobby verfällt ohne Start
@@ -16,6 +16,7 @@ export const LIMITS = {
   msgPerSec: 10,
   strikes: 3,
   badMessages: 5,
+  reactMs: 1500, // Abstand zwischen zwei Kurzreaktionen eines Geräts
 };
 
 /**
@@ -112,7 +113,8 @@ export class RoomLogic {
   /** Vorschau ohne Anmeldung (GET /games/:code). */
   preview() {
     if (!this.game) return null;
-    return { status: this.game.status, options: this.game.options, seats: this.publicSeats(), pluginVersion: this.plugin.version };
+    const active = this.match ? activeSeats(this.plugin, this.match) : [];
+    return { status: this.game.status, options: this.game.options, seats: this.publicSeats(), active, seq: this.match?.seq ?? 0, rematch: this.game.rematch ?? null, pluginVersion: this.plugin.version };
   }
 
   publicSeats() {
@@ -260,7 +262,19 @@ export class RoomLogic {
       case 'react': {
         if (!mine(msg.seat)) return 'not_your_seat';
         if (!Number.isInteger(msg.id) || msg.id < 0 || msg.id >= REACTIONS) return 'invalid';
+        if (att.lastReact && this.now() - att.lastReact < this.limits.reactMs) return 'rate_limited';
+        att.lastReact = this.now();
         this.#broadcast(all, { t: 'reaction', seat: msg.seat, id: msg.id });
+        return null;
+      }
+      case 'rematch': {
+        // Der Gastgeber hat die neue Partie schon über HTTP angelegt und meldet hier nur ihren Code.
+        if (!mine(g.hostSeat)) return 'not_host';
+        if (g.status !== 'ended') return 'not_ended';
+        if (!isCode(msg.code) || msg.code === g.code) return 'invalid';
+        g.rematch = msg.code;
+        await this.#saveGame();
+        this.#broadcast(all, { t: 'rematch', code: msg.code });
         return null;
       }
       case 'deleteGame': {
@@ -455,6 +469,7 @@ export class RoomLogic {
       options: this.game.options,
       seats: this.publicSeats(),
       pluginVersion: this.plugin.version,
+      rematch: this.game.rematch ?? null,
       ...this.#snapshot(att),
     };
   }

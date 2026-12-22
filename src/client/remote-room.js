@@ -13,6 +13,7 @@ import { newSeatKey } from '../shared/protocol.js';
  * - 'ended'      { result }
  * - 'reaction'   { seat, id }
  * - 'connection' { online, attempt }
+ * - 'rematch'    { code }                 Gastgeber hat eine Revanche angelegt
  * - 'deleted'    {}
  * - 'error'      { code }
  */
@@ -39,7 +40,7 @@ export class RemoteRoom {
     this.attempt = 0;
     this.closed = false;
     this.online = false;
-    this.data = { status: 'connecting', seats: [], you: [], host: -1, view: null, active: [], canUndo: false, result: null, seq: 0, options: null };
+    this.data = { status: 'connecting', seats: [], you: [], host: -1, view: null, active: [], canUndo: false, result: null, seq: 0, options: null, rematch: null };
     this.ready = new Promise((resolve, reject) => { this.#resolveReady = resolve; this.#rejectReady = reject; });
   }
 
@@ -130,6 +131,37 @@ export class RemoteRoom {
   react(id) { return this.#send({ t: 'react', seat: this.#mySeat(), id }); }
   deleteGame() { return this.#send({ t: 'deleteGame' }); }
 
+  /** Gastgeber: Revanche mit denselben Sitzen anlegen. options überschreibt einzelne Optionen. Liefert den neuen Raum. */
+  async rematch(options = {}, { fetchImpl = globalThis.fetch } = {}) {
+    if (!this.isHost) throw Object.assign(new Error('not_host'), { code: 'not_host' });
+    const seats = this.data.seats.map((s) => (s.kind === 'ai' ? { kind: 'ai', level: s.level, name: s.name }
+      : this.mine.includes(s.seat) ? { kind: 'here', name: s.name } : { kind: 'invite' }));
+    const next = await RemoteRoom.create({
+      plugin: this.plugin, base: this.base, keys: this.keys, options: { ...this.data.options, ...options }, seats, fetchImpl,
+      WebSocketImpl: this.WebSocketImpl, setTimer: this.setTimer, clearTimer: this.clearTimer, backoff: this.backoff,
+    });
+    await next.ready;
+    this.#send({ t: 'rematch', code: next.code });
+    return next;
+  }
+
+  /** Gast: der Revanche beitreten, auf denselben Sitzen und mit denselben Namen. Liefert den neuen Raum. */
+  async followRematch() {
+    const code = this.data.rematch;
+    if (!code) throw Object.assign(new Error('no_rematch'), { code: 'no_rematch' });
+    const mine = this.mine.map((i) => ({ seat: i, name: this.data.seats[i]?.name }));
+    const next = await new RemoteRoom({ plugin: this.plugin, code, base: this.base, keys: this.keys, WebSocketImpl: this.WebSocketImpl, setTimer: this.setTimer, clearTimer: this.clearTimer, backoff: this.backoff }).connect().ready;
+    for (const m of mine) {
+      if (next.mine.includes(m.seat) || next.seats[m.seat]?.status !== 'open') continue;
+      await new Promise((resolve) => {
+        const off = next.on('state', (i) => { if (i.you.includes(m.seat)) { off(); resolve(); } });
+        const offErr = next.on('error', () => { offErr(); off(); resolve(); });
+        next.join(m.seat, m.name);
+      });
+    }
+    return next;
+  }
+
   close() {
     this.closed = true;
     if (this.retry) this.clearTimer(this.retry);
@@ -151,7 +183,7 @@ export class RemoteRoom {
 
   #apply(msg) {
     const d = this.data;
-    for (const k of ['status', 'seq', 'view', 'active', 'result', 'canUndo', 'seats', 'host', 'options']) if (k in msg) d[k] = msg[k];
+    for (const k of ['status', 'seq', 'view', 'active', 'result', 'canUndo', 'seats', 'host', 'options', 'rematch']) if (k in msg) d[k] = msg[k];
     if ('you' in msg) d.you = msg.you;
   }
 
@@ -191,6 +223,11 @@ export class RemoteRoom {
         this.data.result = msg.result;
         this.data.status = 'ended';
         this.events.emit('ended', { result: msg.result });
+        this.events.emit('state', this.info());
+        break;
+      case 'rematch':
+        this.data.rematch = msg.code;
+        this.events.emit('rematch', { code: msg.code });
         this.events.emit('state', this.info());
         break;
       case 'reaction':

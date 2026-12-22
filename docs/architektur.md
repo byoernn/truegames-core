@@ -1,6 +1,6 @@
 # TrueGames CoreService – Architektur
 
-Stand: 22.12.2026 · Status: v0.2.0 (M4, Online-Teil ohne Anmeldung) umgesetzt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: v0.3.0 (M4 und Teile von M5, ohne Anmeldung) umgesetzt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md).
 
@@ -540,7 +540,7 @@ Das Token steht im Header `Authorization: Bearer …` oder in der ersten WebSock
 | `deleted` | – | Gastgeber hat gelöscht |
 | `error` | `code`, `ref?` | `not_your_turn`, `stale_seq`, `invalid_move`, `pass_not_allowed`, `undo_not_allowed`, `archived`, `bad_seat_key`, `bad_name`, `name_taken`, `color_taken`, `game_full`, `already_started`, `rate_limited`, `update_required`, `unsupported` |
 
-Stand v0.2.0: Umgesetzt sind `hello` (ohne `token`), `join`, `leave`, `kick`, `rename`, `resetName`, `start`, `move`, `undo`, `resign`, `markResigned`, `react`, `deleteGame` und `ping`. Der Server sendet den Stand nicht als `snapshot`, sondern als Felder `view`, `active`, `seq`, `status`, `result` und `canUndo`. Statt `missed` holt der Client nach einem Abbruch mit `hello` den vollen Stand. Anwesenheit steht als `online` in den Sitzen der Nachricht `lobby`. `claim`, `token`, `checkpoint`, `restore`, `rematch` und `/me/games` folgen mit M3a und M5.
+Stand v0.2.0: Umgesetzt sind `hello` (ohne `token`), `join`, `leave`, `kick`, `rename`, `resetName`, `start`, `move`, `undo`, `resign`, `markResigned`, `react`, `deleteGame` und `ping`. Der Server sendet den Stand nicht als `snapshot`, sondern als Felder `view`, `active`, `seq`, `status`, `result` und `canUndo`. Statt `missed` holt der Client nach einem Abbruch mit `hello` den vollen Stand. Anwesenheit steht als `online` in den Sitzen der Nachricht `lobby`. Ab v0.3.0 gibt es `rematch { code }`: Der Gastgeber legt die Revanche über HTTP an und meldet den Code im alten Raum. Der Server verteilt ihn und nennt ihn in `welcome` und in der Vorschau. Die Vorschau nennt außerdem `active` und `seq`. Kurzreaktionen sind auf eine pro 1,5 s und Gerät begrenzt. `claim`, `token`, `checkpoint`, `restore` und `/me/games` folgen mit M3a.
 
 Regeln der Verbindung:
 

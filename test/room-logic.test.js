@@ -195,3 +195,42 @@ test('Höchstens 2 geschriebene Zeilen pro Zug', async () => {
   await env.send(env.room, first === 0 ? host : guest, { t: 'move', seq: 0, seat: first, move: { guess: wrong } });
   assert.equal(env.store.writes - before, 2);
 });
+
+test('Revanche: nur Gastgeber, nur nach dem Ende; Code steht in welcome und Vorschau', async () => {
+  const env = setup();
+  await created(env, [{ kind: 'here', name: 'Ana' }, { kind: 'ai', level: 1, name: 'Bot' }]);
+  const host = env.connect();
+  await env.send(env.room, host, { t: 'hello', seatKeys: [hostKey] });
+  await env.send(env.room, host, { t: 'rematch', code: 'BCDEFG' });
+  assert.equal(env.last(host, 'error').code, 'not_ended');
+  await env.send(env.room, host, { t: 'start' });
+  await env.send(env.room, host, { t: 'resign', seat: 0 });
+  assert.equal(env.room.game.status, 'ended');
+  const spectator = env.connect();
+  await env.send(env.room, spectator, { t: 'hello' });
+  await env.send(env.room, spectator, { t: 'rematch', code: 'BCDEFG' });
+  assert.equal(env.last(spectator, 'error').code, 'not_host');
+  await env.send(env.room, host, { t: 'rematch', code: 'BCDEFG' });
+  assert.equal(env.last(spectator, 'rematch').code, 'BCDEFG');
+  const again = env.connect();
+  const room2 = env.make();
+  await env.send(room2, again, { t: 'hello' });
+  assert.equal(env.last(again, 'welcome').rematch, 'BCDEFG');
+  assert.equal(room2.preview().rematch, 'BCDEFG');
+});
+
+test('Kurzreaktionen: höchstens eine pro 1,5 s und Gerät', async () => {
+  const env = setup();
+  await created(env);
+  const host = env.connect();
+  await env.send(env.room, host, { t: 'hello', seatKeys: [hostKey] });
+  await env.send(env.room, host, { t: 'react', seat: 0, id: 3 });
+  assert.equal(env.last(host, 'reaction').id, 3);
+  await env.send(env.room, host, { t: 'react', seat: 0, id: 4 });
+  assert.equal(env.last(host, 'error').code, 'rate_limited');
+  env.clock.advance(1600);
+  await env.send(env.room, host, { t: 'react', seat: 0, id: 5 });
+  assert.equal(env.last(host, 'reaction').id, 5);
+  await env.send(env.room, host, { t: 'react', seat: 0, id: 8 });
+  assert.equal(env.last(host, 'error').code, 'invalid');
+});
