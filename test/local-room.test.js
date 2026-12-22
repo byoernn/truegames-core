@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import plugin from '../examples/zahlenraten/plugin.js';
-import { createCore } from '../src/client/index.js';
+import { createCore, LocalRoom } from '../src/client/index.js';
 import { checkTransport } from '../testkit/index.js';
 
 const fast = { room: { aiDelay: [0, 0] } };
@@ -38,9 +38,15 @@ test('Mensch und KI im Wechsel; KI wartet auf den Menschen', async () => {
   room.close();
 });
 
-test('Einladen-Sitz braucht RemoteRoom (ab M4)', async () => {
-  const core = createCore({ plugin });
-  await assert.rejects(core.createRoom({ seats: [{ kind: 'here', name: 'A' }, { kind: 'invite' }] }), /invite_needs_remote/);
+test('Einladen-Sitz legt eine Online-Partie an (POST /api/v1/games)', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429 }); };
+  const core = createCore({ plugin, base: 'https://spiel.example', keys: { get: () => [], add() {}, codes: () => [] }, remote: { fetchImpl } });
+  await assert.rejects(core.createRoom({ options: {}, seats: [{ kind: 'here', name: 'A' }, { kind: 'invite' }] }), /rate_limited/);
+  assert.equal(calls[0].url, 'https://spiel.example/api/v1/games');
+  assert.equal(typeof calls[0].body.seatKeys[0], 'string');
+  assert.equal(calls[0].body.seatKeys[1], undefined);
+  assert.throws(() => LocalRoom.create(plugin, { options: {}, seats: [{ kind: 'here', name: 'A' }, { kind: 'invite' }] }), /invite_needs_remote/);
 });
 
 test('Speichern und Wiederherstellen, Revanche', async () => {

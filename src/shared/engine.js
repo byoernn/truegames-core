@@ -4,7 +4,7 @@
 import { stepRng } from './rng.js';
 import { checkName, sameName } from './names.js';
 
-export const CORE_VERSION = '0.1.0';
+export const CORE_VERSION = '0.2.0';
 export const API = 1;
 export const SEAT_KINDS = ['here', 'ai', 'invite'];
 

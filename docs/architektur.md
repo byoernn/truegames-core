@@ -1,6 +1,6 @@
 # TrueGames CoreService – Architektur
 
-Stand: 22.12.2026 · Status: v0.1.0 (M2) umgesetzt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: v0.2.0 (M4, Online-Teil ohne Anmeldung) umgesetzt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md).
 
@@ -163,7 +163,22 @@ save(room.snapshot());         // Optionen, Sitze, Startwert, Zugliste
 
 Wenn ein Einladen-Sitz dabei ist und die Person nicht angemeldet ist, fragt das Spiel: „Anmelden“ oder „Als Gast spielen“. Als Gast entsteht eine Spontan-Partie (Kapitel 8.1).
 
-Stand v0.1.0 (M2): `createCore`, `createRoom` und `restoreRoom` mit `LocalRoom`. Die KI läuft im Modul-Web-Worker `ai-worker.js`, der das Plugin über `pluginUrl` lädt. Ohne Worker läuft sie im Haupt-Thread. Ein Einladen-Sitz ergibt bis M4 den Fehler `invite_needs_remote`. Den Ablauf einer Partie enthält `src/shared/engine.js`. `LocalRoom` nutzt ihn jetzt, `GameRoom` ab M4.
+Stand v0.1.0 (M2): `createCore`, `createRoom` und `restoreRoom` mit `LocalRoom`. Die KI läuft im Modul-Web-Worker `ai-worker.js`, der das Plugin über `pluginUrl` lädt. Ohne Worker läuft sie im Haupt-Thread. Den Ablauf einer Partie enthält `src/shared/engine.js`. `LocalRoom` und `GameRoom` nutzen ihn beide.
+
+Stand v0.2.0 (M4): Ein Einladen-Sitz legt über `POST /api/v1/games` eine Online-Partie an und liefert einen `RemoteRoom`. `joinRoom(code)` öffnet eine Partie über den Einladungslink, `previewRoom(code)` zeigt die Lobby ohne Verbindung. `seatKeyStore()` hält die Sitz-Schlüssel im `localStorage` (Schlüssel `truegames.seats.v1`, Einträge verfallen nach 30 Tagen ohne Nutzung). `RemoteRoom` sendet dieselben Ereignisse wie `LocalRoom`, dazu `lobby`, `reaction`, `connection` und `deleted`. Er verbindet sich nach einem Abbruch selbst neu (0,5 s bis 10 s) und holt mit `hello` den vollen Stand.
+
+### Server (v0.2.0)
+
+| Modul | Aufgabe |
+| --- | --- |
+| `server/room-logic.js` | Logik eines Raums ohne Cloudflare: Lobby, Start, Züge, KI, Fristen, Flutschutz. Tests laufen in Node mit einem Speicher im Arbeitsspeicher. |
+| `server/game-room.js` | `createGameRoom(plugin)`: Durable Object mit SQLite, WebSocket-Hibernation und Alarm. `ping` beantwortet die Laufzeit selbst. |
+| `server/sqlite-store.js` | Tabellen `game`, `seats`, `moves`. Sie entstehen erst beim Anlegen. Ein Zug schreibt 2 Zeilen. |
+| `server/gate.js` | `Gate`: Begrenzungen pro Adress-Hash (Tages-Salz) und anonyme Tageszähler. |
+| `server/worker.js` | `createGameWorker({ plugin })`: API unter `/api/v1/`, alles andere aus `ASSETS`. |
+| `shared/protocol.js` | Prüfung der Nachrichten, Codes, Sitz-Schlüssel, SHA-256. |
+
+Die KI zieht online im Alarm des `GameRoom`, 600 ms nach dem letzten Zug. Ein ungültiger KI-Zug lässt den KI-Sitz aufgeben, damit die Partie nicht hängt.
 
 ### `truegames-id`
 
@@ -525,6 +540,8 @@ Das Token steht im Header `Authorization: Bearer …` oder in der ersten WebSock
 | `deleted` | – | Gastgeber hat gelöscht |
 | `error` | `code`, `ref?` | `not_your_turn`, `stale_seq`, `invalid_move`, `pass_not_allowed`, `undo_not_allowed`, `archived`, `bad_seat_key`, `bad_name`, `name_taken`, `color_taken`, `game_full`, `already_started`, `rate_limited`, `update_required`, `unsupported` |
 
+Stand v0.2.0: Umgesetzt sind `hello` (ohne `token`), `join`, `leave`, `kick`, `rename`, `resetName`, `start`, `move`, `undo`, `resign`, `markResigned`, `react`, `deleteGame` und `ping`. Der Server sendet den Stand nicht als `snapshot`, sondern als Felder `view`, `active`, `seq`, `status`, `result` und `canUndo`. Statt `missed` holt der Client nach einem Abbruch mit `hello` den vollen Stand. Anwesenheit steht als `online` in den Sitzen der Nachricht `lobby`. `claim`, `token`, `checkpoint`, `restore`, `rematch` und `/me/games` folgen mit M3a und M5.
+
 Regeln der Verbindung:
 
 - Dieselbe Person darf mit mehreren Geräten verbunden sein. Alle Geräte bekommen alle Nachrichten.
@@ -648,6 +665,8 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | Free-Limits erreicht | Online fällt bis 00:00 UTC aus | Begrenzungen im Gate, Hinweis im Spiel, lokal geht immer |
 | Anbieter ändern Bedingungen | Ein Login fällt weg | Mehrere Anbieter und Passkey |
 | Gast verliert Browserdaten | Gastsitz ist verloren | Gastgeber markiert ihn als aufgegeben. Hinweis in der Lobby: „Melde dich an, um auf anderen Geräten weiterzuspielen.“ |
+| Abfragen unbekannter Codes wecken je ein Durable Object | Anfragen zählen gegen das Tageslimit | Gate sperrt nach 30 Fehlversuchen pro Adress-Hash und Stunde. Der leere `GameRoom` legt keinen Speicher an. |
+| Anwesenheit (`online`) liegt nur im Speicher des Objekts | Nach dem Aufwachen gilt ein Sitz als offline, bis sich das Gerät meldet | Der Client meldet sich bei jedem Neuverbinden mit `hello` |
 | Zwei Wege für Sitze (`pid` und Sitz-Schlüssel) | Mehr Code und Tests | Beide Wege nutzen dieselbe Sitzprüfung im Kern; `claim` führt sie zusammen |
 
 ## 12. Glossar
