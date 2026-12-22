@@ -69,3 +69,11 @@ test('Rückgängig bricht eine wartende KI ab', async () => {
   assert.equal(room.active[0], 0);
   room.close();
 });
+
+test('Timer laufen ohne this-Bindung (wie im Browser)', async () => {
+  const strictTimer = function (fn, ms) { if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation'); return setTimeout(fn, ms); };
+  const core = createCore({ plugin, room: { aiDelay: [0, 0], setTimer: strictTimer } });
+  const room = (await core.createRoom({ options: { max: 100 }, seats: [{ kind: 'ai', level: 2, name: 'A' }, { kind: 'ai', level: 2, name: 'B' }] })).start();
+  const { result } = await new Promise((r) => room.on('ended', r));
+  assert.ok(result);
+});

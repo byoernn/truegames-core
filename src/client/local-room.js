@@ -22,8 +22,9 @@ export class LocalRoom {
     this.ai = ai;
     this.aiDelay = aiDelay;
     this.budgetMs = budgetMs;
-    this.setTimer = setTimer;
-    this.clearTimer = clearTimer;
+    // Ohne Bindung wirft der Browser „Illegal invocation“, wenn setTimeout als Methode läuft.
+    this.setTimer = (fn, ms) => setTimer(fn, ms);
+    this.clearTimer = (id) => clearTimer(id);
     this.now = now;
     this.events = emitter();
     this.timer = null;
