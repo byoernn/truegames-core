@@ -4,6 +4,7 @@ Gemeinsamer Online-Kern für die TrueGames-Spiele. Jedes Spiel betreibt eine eig
 
 - Ein Durable Object pro Partie, WebSocket mit Hibernation, Zugmodus. Echtzeit ist vorgesehen.
 - Anmeldedienst `truegames-id`: Passkey, Google, Microsoft, Discord, GitHub. Keine Namen, keine E-Mails.
+- Spontan-Partien: Gäste spielen ohne Konto und ohne App, nur über den Einladungslink.
 - Kein Tracking, keine Fremd-Hosts, Deutsch und Englisch.
 
 Status: Design. Noch kein Code.

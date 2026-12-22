@@ -10,6 +10,7 @@ Stand: 22.12.2026
 
 ## Offene Punkte
 
+- [ ] Spontan-Partien (nur Gäste): Ende nach 7 Tagen ohne Zug? Vorschlag ja, weil niemand sie von einem anderen Gerät fortsetzen kann.
 - [ ] Apple als Login-Anbieter: kostet 99 USD im Jahr für das Apple Developer Program. Jetzt, später oder nie?
 - [ ] Prüfen, ob Google, Microsoft, Discord und GitHub OAuth-Rücksprünge auf `workers.dev`-Hosts ohne Domain-Prüfung erlauben.
 - [ ] Host von `truegames-id` endgültig festlegen. Die App braucht ihn für App-Links. Vorschlag: `truegames-id.<konto>.workers.dev`, solange es keine eigene Domain gibt.

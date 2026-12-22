@@ -12,7 +12,7 @@ Der CoreService ist ein wiederverwendbarer Kern für Online-Partien unter Freund
 
 Der Anmeldedienst `truegames-id` bindet Online-Partien an eine Person statt an einen Link. Er speichert keine Namen und keine E-Mail-Adressen.
 
-Lokale Partien laufen ohne Server und ohne Anmeldung.
+Lokale Partien laufen ohne Server und ohne Anmeldung. Online-Partien gibt es mit Anmeldung oder spontan als Gast über einen Einladungslink.
 
 ### Qualitätsziele
 
@@ -87,6 +87,7 @@ Nicht Teil des Systems: Zufallsgegner, Ranglisten, Freundeslisten, Push-Benachri
 | Spiele ohne Server-Code | Plugin-Schnittstelle mit reinen Funktionen. Der Kern kennt keine Spielregeln. |
 | Server entscheidet | Der Server prüft jeden Zug mit dem Plugin. KI-Züge rechnet online das DO. |
 | Partien an Personen binden | Anmeldung über `truegames-id` mit Login-Anbietern oder Passkey. Jedes Spiel bekommt pro Person ein eigenes Pseudonym. |
+| Spontan spielen | Gastsitze mit Sitz-Schlüssel auf dem Gerät, ohne Anmeldung und ohne App, nur für diese eine Partie. |
 | Datensparsam | Kein Name, keine E-Mail im Konto. Hash-Routen, damit Codes nicht in Server-Logs landen. Kein Tracking. |
 
 ## 5. Bausteinsicht
@@ -152,7 +153,7 @@ room.on('state', render);
 room.move(0, { e: 17 });       // KI-Sitze ziehen selbst: lokal im Web Worker, online im DO
 ```
 
-Wenn ein Einladen-Sitz dabei ist und die Person nicht angemeldet ist, startet `createRoom` zuerst die Anmeldung (Kapitel 6.1).
+Wenn ein Einladen-Sitz dabei ist und die Person nicht angemeldet ist, fragt das Spiel: „Anmelden“ oder „Als Gast spielen“. Als Gast entsteht eine Spontan-Partie (Kapitel 8.1).
 
 ### `truegames-id`
 
@@ -214,11 +215,11 @@ Der Geräte-Code braucht keine App-Änderung.
 
 ### 6.3 Partie anlegen und beitreten
 
-1. Die angemeldete Person stellt mindestens einen Sitz auf „Einladen“ und tippt „Los geht's“.
-2. Die Seite sendet `POST /api/v1/games` mit Optionen und Sitzen. Das Token steht im Header `Authorization`.
+1. Die Person stellt mindestens einen Sitz auf „Einladen“ und tippt „Los geht's“. Wenn sie nicht angemeldet ist, wählt sie „Anmelden“ oder „Als Gast spielen“.
+2. Die Seite sendet `POST /api/v1/games` mit Optionen und Sitzen. Angemeldet steht das Token im Header `Authorization`. Als Gast erzeugt das Gerät für jeden eigenen Sitz einen Sitz-Schlüssel (128 Bit Zufall) und sendet ihn im Body.
 3. Der Worker würfelt einen 6-stelligen Code, höchstens 5 Versuche, und legt `GameRoom(code)` an. Das Gate zählt die Anlage.
 4. Die Antwort enthält den Code. Die Lobby zeigt Code, Link und QR-Code.
-5. Eine eingeladene Person öffnet den Link. Wenn sie nicht angemeldet ist, meldet sie sich an (6.1). Danach nimmt sie einen freien Sitz, tippt einen Namen und wählt eine Farbe.
+5. Eine eingeladene Person öffnet den Link im Browser oder in der App. Sie nimmt einen freien Sitz, tippt einen Namen und wählt eine Farbe. Wenn sie nicht angemeldet ist, spielt sie als Gast: Das Gerät erzeugt einen Sitz-Schlüssel und sendet ihn mit `join`. Anmelden kann sie sich, muss aber nicht.
 6. Der Gastgeber startet. Leere Sitze werden KI.
 
 ### 6.4 Zug
@@ -232,12 +233,13 @@ Der Geräte-Code braucht keine App-Änderung.
 ### 6.5 Verbindung und Wiedereinstieg
 
 1. Wenn die Verbindung abbricht, verbindet sich das Gerät nach 0,5 s neu. Die Wartezeit verdoppelt sich bis 15 s, mit Zufallsanteil.
-2. Das Gerät sendet `hello` mit Token und `lastSeq`. `GameRoom` liefert fehlende Züge mit `missed`.
+2. Das Gerät sendet `hello` mit Token oder Sitz-Schlüsseln und `lastSeq`. `GameRoom` liefert fehlende Züge mit `missed`.
 3. Auf einem anderen Gerät meldet sich die Person an. „Meine Partien“ holt die Liste mit `GET /api/v1/me/games`.
+4. Ein Gastsitz gilt nur auf dem Gerät und im Browser, wo er entstand. Wenn die Person sich später anmeldet, bindet `claim` den Gastsitz an ihr `pid`. Danach gilt er auf allen ihren Geräten.
 
 ### 6.6 Auslagern und Wiederherstellen
 
-Laufende Partien haben keine Frist. Damit der Speicher nie voll läuft, kann der Server lange ruhende Partien auslagern:
+Laufende Partien mit mindestens einer angemeldeten Person haben keine Frist. Damit der Speicher nie voll läuft, kann der Server lange ruhende Partien auslagern:
 
 1. Nach jedem Zug erhält der Gastgeber `checkpoint`: HMAC-SHA-256 über Code, Zugnummer und Stand. Sein Gerät speichert Stand, Zugliste und Prüfsumme.
 2. Jede Partie meldet sich höchstens einmal am Tag beim Gate: letzte Aktivität, ungefähre Größe.
@@ -252,7 +254,7 @@ Eine Partie belegt wenige KB. Das Auslagern ist ein Notfallweg, der voraussichtl
 | --- | --- | --- |
 | Lobby | Beitritte möglich | Start durch Gastgeber, oder Verfall nach 24 h ohne Start |
 | Läuft | Züge ohne Zeitdruck | Ende nach den Regeln des Spiels |
-| Ruht | Niemand zieht | Keine Frist |
+| Ruht | Niemand zieht | Keine Frist. Ausnahme Spontan-Partie: Ende nach 7 Tagen ohne Zug (Vorschlag) |
 | Beendet | Ergebnis steht fest | Server löscht nach 7 Tagen |
 | Gelöscht | Gastgeber hat gelöscht, oder Frist abgelaufen | – |
 | Ausgelagert | Stand liegt nur beim Gastgeber | Wiederherstellen |
@@ -375,7 +377,25 @@ Quellen, abgerufen am 22.12.2026: [Durable Objects Pricing](https://developers.c
 
 ### 8.1 Identität und Anmeldung
 
-Online spielen setzt eine Anmeldung voraus. Lokal spielt man ohne Anmeldung.
+Lokal spielt man ohne Anmeldung. Online gibt es zwei Arten, an einer Partie teilzunehmen:
+
+| Art | Zugang | Gilt für |
+| --- | --- | --- |
+| Angemeldet | Sitz an `pid` gebunden | Alle Geräte der Person, „Meine Partien“ überall, keine Frist |
+| Gast | Sitz an einen Sitz-Schlüssel im `localStorage` gebunden | Nur dieses Gerät und dieser Browser, nur diese Partie |
+
+Eine Partie, in der keine angemeldete Person sitzt, heißt Spontan-Partie. So spielt man spontan über die Website des Spiels, ohne Konto und ohne App.
+
+Regeln für Gäste:
+
+- Jeder Einladen-Sitz kann als Gast genommen werden. Auch der Gastgeber kann Gast sein.
+- Der Server speichert nur den SHA-256-Hash des Sitz-Schlüssels. Der Schlüssel steht nie in einer URL.
+- Wer die Browserdaten löscht oder das Gerät wechselt, verliert den Gastsitz. Der Gastgeber kann ihn dann als aufgegeben markieren.
+- Nach einer Anmeldung bindet `claim` den Gastsitz an das `pid`.
+- Vorschlag: Eine Spontan-Partie endet nach 7 Tagen ohne Zug. Niemand kann sie von einem anderen Gerät fortsetzen, und so bleibt der Speicher frei. Spontan-Partien werden nie ausgelagert.
+- Gäste sammeln keinen geräteübergreifenden Fortschritt. `truegames.progress` zählt auf dem Gerät trotzdem mit.
+
+Anbieter für die Anmeldung:
 
 | Anbieter | Version 1 | Kosten | Hinweis |
 | --- | --- | --- | --- |
@@ -418,7 +438,7 @@ HTTP zum Anmelden, Erstellen und Abfragen, danach eine WebSocket-Verbindung pro 
 | `POST /api/v1/auth/exchange` | Einmal-Code und PKCE-Verifier einlösen | `{ token, expiresAt }` |
 | `POST /api/v1/auth/device` | Geräte-Code anfordern | `{ userCode, deviceCode, interval }` |
 | `POST /api/v1/auth/device/poll` | Geräte-Code abfragen | `{ token }` oder `428 pending` |
-| `POST /api/v1/games` | Partie anlegen. Body: `options`, `seats` | `201 { code, seats }` |
+| `POST /api/v1/games` | Partie anlegen. Body: `options`, `seats`, als Gast `seatKeys` | `201 { code, seats }` |
 | `GET /api/v1/games/:code` | Lobby-Vorschau ohne Anmeldung | `{ status, options, seats, pluginVersion }` |
 | `GET /api/v1/me/games` | Eigene Partien | `{ games: [{ code, seats, status, yourTurn }] }` |
 | `POST /api/v1/games/:code/restore` | Gastgeber lädt eine ausgelagerte Partie hoch | `200` oder `409 bad_checkpoint` |
@@ -431,8 +451,9 @@ Das Token steht im Header `Authorization: Bearer …` oder in der ersten WebSock
 
 | `t` | Felder | Bedeutung |
 | --- | --- | --- |
-| `hello` | `token?`, `lastSeq?`, `client` | Erste Nachricht. Ohne Token nur Lobby ansehen. |
-| `join` | `seat`, `name`, `color` | Einladen-Sitz nehmen |
+| `hello` | `token?`, `seatKeys?`, `lastSeq?`, `client` | Erste Nachricht. Ohne Token und Sitz-Schlüssel nur Lobby ansehen. |
+| `join` | `seat`, `name`, `color`, `seatKey?` | Einladen-Sitz nehmen; mit `seatKey` als Gast |
+| `claim` | `seat`, `seatKey` | Angemeldet: Gastsitz an das eigene `pid` binden |
 | `rename` | `seat`, `name` | Namen ändern, nur in der Lobby |
 | `start` | – | Gastgeber startet. Leere Sitze werden KI. |
 | `move` | `seq`, `seat`, `move` | Zug für den eigenen Sitz |
@@ -462,7 +483,7 @@ Das Token steht im Header `Authorization: Bearer …` oder in der ersten WebSock
 | `ended` | `result`, `reason`, `deleteAt` | Ergebnis |
 | `rematch` | `code` | Neue Partie |
 | `deleted` | – | Gastgeber hat gelöscht |
-| `error` | `code`, `ref?` | `not_your_turn`, `stale_seq`, `invalid_move`, `pass_not_allowed`, `undo_not_allowed`, `archived`, `login_required`, `bad_name`, `name_taken`, `color_taken`, `game_full`, `already_started`, `rate_limited`, `update_required`, `unsupported` |
+| `error` | `code`, `ref?` | `not_your_turn`, `stale_seq`, `invalid_move`, `pass_not_allowed`, `undo_not_allowed`, `archived`, `bad_seat_key`, `bad_name`, `name_taken`, `color_taken`, `game_full`, `already_started`, `rate_limited`, `update_required`, `unsupported` |
 
 Regeln der Verbindung:
 
@@ -480,7 +501,7 @@ Die Wahrheit einer Online-Partie liegt im SQLite-Speicher ihres `GameRoom`. Es g
 | Tabelle | Spalten | Hinweis |
 | --- | --- | --- |
 | `game` (1 Zeile) | `code`, `status` (`lobby`, `running`, `ended`), `plugin_version`, `options` (JSON), `host_seat`, `seq`, `active`, `state`, `result`, `created_at`, `started_at`, `last_move_at`, `ended_at`, `delete_at` | Nach jedem Zug überschrieben |
-| `seats` | `seat` (PK), `kind` (`here`, `ai`, `invite`), `ai_level`, `pid`, `color`, `name`, `status` (`open`, `active`, `resigned`), `joined_at`, `last_seen` | Name 1 bis 16 Zeichen |
+| `seats` | `seat` (PK), `kind` (`here`, `ai`, `invite`), `ai_level`, `pid` (angemeldet), `guest_hash` (Gast), `color`, `name`, `status` (`open`, `active`, `resigned`), `joined_at`, `last_seen` | Name 1 bis 16 Zeichen |
 | `moves` | `seq` (PK), `seat`, `move` (JSON), `at` | Verlauf für Nachlieferung und Rückgängig |
 
 **Gate (eines pro Spiel)**
@@ -489,7 +510,7 @@ Die Wahrheit einer Online-Partie liegt im SQLite-Speicher ihres `GameRoom`. Es g
 | --- | --- | --- |
 | `buckets` | `key` (Hash aus IP und Tages-Salz), `kind`, `count`, `window_start` | Fenster 1 h |
 | `daily` | `day`, `created`, `started`, `ended`, `logins` | Anonyme Zähler, 90 Tage |
-| `games` | `code`, `host_pid`, `last_active_day`, `approx_bytes`, `status` | Verzeichnis für das Auslagern |
+| `games` | `code`, `host_pid`, `spontan`, `last_active_day`, `approx_bytes`, `status` | Verzeichnis für das Auslagern und die Frist von Spontan-Partien |
 | `players` | `pid`, `code` | Für „Meine Partien“ |
 
 **truegames-id**
@@ -523,10 +544,10 @@ Die Wahrheit einer Online-Partie liegt im SQLite-Speicher ihres `GameRoom`. Es g
 
 | Gefahr | Gegenmaßnahme |
 | --- | --- |
-| Massenhaft Partien anlegen | 10 neue Partien pro `pid` und Stunde, 50 pro Tag; zusätzlich pro Adress-Hash |
+| Massenhaft Partien anlegen | 10 neue Partien pro `pid` und Stunde, 50 pro Tag; zusätzlich pro Adress-Hash. Spontan-Partien: 5 pro Adress-Hash und Stunde |
 | Massenhaft Konten anlegen | 5 neue Konten pro Adress-Hash und Stunde |
 | Codes erraten | 31^6 ≈ 887 Mio. Codes. 30 Abfragen unbekannter Codes pro Adress-Hash und Stunde |
-| Fremden Sitz übernehmen | Sitze sind an `pid` gebunden. Der Code erlaubt nur den Beitritt in der Lobby. |
+| Fremden Sitz übernehmen | Sitze sind an `pid` oder einen Sitz-Schlüssel gebunden. Der Code erlaubt nur den Beitritt in der Lobby. |
 | Nachrichten fluten | 2 KB pro Nachricht, 10 pro Sekunde, Schließen bei Wiederholung |
 | Störer in der Lobby | Gastgeber entfernt Sitze. Start nur auf Knopfdruck. |
 | Anstößige Namen | Zeichen- und Längenregel, Sperrliste, Gastgeber setzt Namen zurück |
@@ -549,7 +570,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E4 | 22.12.2026 | KI online im DO | 30 s CPU pro Nachricht im DO, auch im Free-Plan. KI zieht auch, wenn niemand verbunden ist. Keine gefälschten KI-Züge. | KI auf einem verbundenen Gerät |
 | E5 | 22.12.2026 | Hash-Routen | Codes erscheinen nicht in Server-Logs | Pfad-Routen |
 | E6 | 22.12.2026 | Keine Frist für ruhende Partien; Auslagern auf das Gerät des Gastgebers nur bei Speichermangel | Wunsch des Inhabers | Löschen nach 30 Tagen |
-| E7 | 22.12.2026 | Online nur mit Anmeldung über `truegames-id` | Partien hängen an der Person, nicht an einem Link. Gleicher Zugang auf jedem Gerät. Ein einziger Mechanismus. | Spielerschlüssel mit Zugangslink; Link pro Sitz |
+| E7 | 22.12.2026 | Online mit Anmeldung über `truegames-id`, oder als Gast in einer Spontan-Partie | Angemeldet hängen Partien an der Person und gelten auf jedem Gerät. Als Gast spielt man spontan ohne Konto und ohne App. | Nur mit Anmeldung (zu hohe Hürde für spontane Partien); Spielerschlüssel mit Zugangslink |
 | E8 | 22.12.2026 | Eigener Anmeldedienst auf einem Worker | Kostenlos, keine Server-Wartung | Keycloak (braucht einen dauerhaft laufenden Java-Server, nicht kostenlos zu betreiben) |
 | E9 | 22.12.2026 | Passkey, Google, Microsoft, Discord, GitHub | Kostenlos; Passkey funktioniert ohne Konto bei einem Anbieter | Facebook (Unternehmensprüfung), BundID (nur Verwaltung, echte Identität) |
 | E10 | 22.12.2026 | Pseudonym `pid` pro Spiel | Spiele können Personen nicht über Spiele hinweg verknüpfen | Eine Konto-ID für alle Spiele |
@@ -557,6 +578,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E12 | 22.12.2026 | Deutsch und Englisch ab Version 1, Server sendet nur Codes | Wunsch des Inhabers; gemischte Sprachen in einer Partie | Erst Deutsch, Englisch später |
 | E13 | 22.12.2026 | Vorerst keine eigene Domain | Kostenlos; `workers.dev` gibt jedem Worker einen eigenen Host | Eigene Domain (rund 10 USD im Jahr) |
 | E14 | 22.12.2026 | Dokumentation nach arc42 auf Deutsch mit Schreibregeln nach STE100 | Gleiches Format für alle Repos | STE100 auf Englisch |
+| E15 | 22.12.2026 | Gastsitze für Spontan-Partien | Spontan mit jemandem spielen, nur über die Website, ohne Konto und ohne App | Anmeldung für alle Online-Partien |
 
 ## 10. Qualitätsanforderungen
 
@@ -566,6 +588,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | Dieselbe Partie lokal und online | Gleiche Zustände nach gleichen Zügen | Gemeinsame Testfolge gegen `LocalRoom` und `RemoteRoom` (Vitest) |
 | Verbindung bricht während eines Zugs ab | Kein Zug geht verloren, keiner doppelt | Vitest mit Workers-Pool (Miniflare) |
 | Person wechselt das Gerät | Nach der Anmeldung zeigt „Meine Partien“ alle Partien | Vitest, Playwright |
+| Spontan-Partie ohne Konto | Zwei Browser spielen eine Partie nur über den Link; `claim` übernimmt den Gastsitz nach der Anmeldung | Playwright |
 | Anmeldung in der TrueGames-App | App-Link und Geräte-Code führen zum Token | Playwright mit WebView-User-Agent |
 | Fremder kennt den Code einer laufenden Partie | Er kann zusehen, aber nicht ziehen | Vitest |
 | 100 Partien gleichzeitig | Unter den Free-Limits | Rechnung in Kapitel 7, Lasttest lokal |
@@ -583,7 +606,8 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | Personen verlieren alle Anmeldungen | Konto und Sitze sind verloren | Auf der Kontoseite zu einer zweiten Anmeldung raten. Partien laufen ohne den Sitz weiter. |
 | Free-Limits erreicht | Online fällt bis 00:00 UTC aus | Begrenzungen im Gate, Hinweis im Spiel, lokal geht immer |
 | Anbieter ändern Bedingungen | Ein Login fällt weg | Mehrere Anbieter und Passkey |
-| Anmeldepflicht schreckt Eingeladene ab | Weniger Online-Partien | Passkey-Anmeldung in wenigen Sekunden; Lobby ohne Anmeldung ansehen |
+| Gast verliert Browserdaten | Gastsitz ist verloren | Gastgeber markiert ihn als aufgegeben. Hinweis in der Lobby: „Melde dich an, um auf anderen Geräten weiterzuspielen.“ |
+| Zwei Wege für Sitze (`pid` und Sitz-Schlüssel) | Mehr Code und Tests | Beide Wege nutzen dieselbe Sitzprüfung im Kern; `claim` führt sie zusammen |
 
 ## 12. Glossar
 
@@ -609,6 +633,9 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | Login-Anbieter | Google, Microsoft, Discord, GitHub |
 | Passkey | Anmeldung mit einem Schlüssel auf dem Gerät nach WebAuthn |
 | `pid` | Pseudonym einer Person in einem Spiel |
+| Gast | Person, die ohne Anmeldung an einer Online-Partie teilnimmt |
+| Sitz-Schlüssel | 128 Bit Zufall im `localStorage`, bindet einen Gastsitz an ein Gerät |
+| Spontan-Partie | Online-Partie, in der keine angemeldete Person sitzt |
 | Sitzungs-Token | Signierter Nachweis der Anmeldung in einem Spiel, 30 Tage gültig |
 | Geräte-Code | 8 Zeichen zur Anmeldung über einen anderen Browser |
 | App-Link | Verifizierter Link, den die TrueGames-App statt des Browsers öffnet |

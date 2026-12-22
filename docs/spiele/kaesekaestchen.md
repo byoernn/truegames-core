@@ -77,7 +77,7 @@ Vorbelegt: „Hier“ und „KI Stufe 2“. Mit + und − ändert man die Zahl d
 ### Ablauf
 
 1. Neue Partie: Form und Sitze wählen, „Los geht's“.
-2. Ohne Einladen-Sitz direkt zum Spielfeld. Mit Einladen-Sitz meldet sich die Person zuerst an, falls nötig. Dann legt der Server die Partie an, die Lobby zeigt Code und Link. Start, sobald alle Einladen-Sitze belegt sind; der Gastgeber kann früher starten, leere Plätze werden dann KI.
+2. Ohne Einladen-Sitz direkt zum Spielfeld. Mit Einladen-Sitz wählt eine nicht angemeldete Person „Anmelden“ oder „Als Gast spielen“. Dann legt der Server die Partie an, die Lobby zeigt Code und Link. Start, sobald alle Einladen-Sitze belegt sind; der Gastgeber kann früher starten, leere Plätze werden dann KI.
 3. Spielfeld: Wer dran ist, wird hervorgehoben, der Stift nimmt seine Farbe an. KI-Züge erscheinen mit 0,4–0,8 s Verzögerung.
 4. Jede Partie wird nach jedem Zug gesichert (lokal im `localStorage`, online auf dem Server) und steht unter „Meine Partien“.
 
@@ -140,7 +140,7 @@ Die KI ist in jeder Partie verfügbar, lokal und online, als beliebig viele Sitz
 
 Den Ablauf beschreibt [architektur.md](../architektur.md), Kapitel 6. Für Käsekästchen gilt zusätzlich:
 
-- Online spielen setzt eine Anmeldung voraus. Die Lobby kann man ohne Anmeldung ansehen.
+- Online spielt man angemeldet oder als Gast. Als Gast reicht der Einladungslink, ohne Konto und ohne App. Ein Gastsitz gilt nur auf diesem Gerät.
 - Kein Zeitlimit. Wer offline ist, wird nicht übersprungen. „Meine Partien“ zeigt, wo man dran ist.
 - Der Gastgeber kann einen abwesenden Sitz jederzeit als aufgegeben markieren. Seine Kästchen bleiben.
 - Kurzreaktionen: „Gut gespielt!“, „Oh nein!“, „Glück gehabt!“, „Hmm …“, „Schneller Zug!“, „Danke!“, „Revanche?“, „Viel Glück!“.
@@ -175,6 +175,7 @@ Den Ablauf beschreibt [architektur.md](../architektur.md), Kapitel 6. Für Käse
 | `kk.v1.settings` | Anzeige, Ton, Vibration, Zug bestätigen, Muster, zuletzt benutzte Namen |
 | `kk.v1.local` | Laufende lokale Partien (Zustand, Zugliste) |
 | `kk.v1.session` | Sitzungs-Token der Anmeldung |
+| `kk.v1.guest` | Sitz-Schlüssel der eigenen Gastsitze, pro Partie-Code |
 | `kk.v1.online` | Bekannte Online-Partien; beim Gastgeber dazu Stand, Zugliste und Prüfsumme |
 | `kk.v1.lang` | Gewählte Sprache |
 | `kk.v1.shapes` | Eigene Formen |
