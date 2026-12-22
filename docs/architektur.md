@@ -271,6 +271,21 @@ Eine Partie belegt wenige KB. Das Auslagern ist ein Notfallweg, der voraussichtl
 
 Jeder Worker bekommt unter `workers.dev` kostenlos eine eigene Subdomain. Eine eigene Domain kostet Geld (bei Cloudflare für .com rund 10 USD im Jahr). Laut Katalog-README ist ein eigener Host pro Spiel Pflicht für die Freigabe. Die `workers.dev`-Subdomain erfüllt das vorläufig.
 
+`truegames-id` läuft unter `truegames-id.<konto>.workers.dev`, solange es keine eigene Domain gibt. App-Links und Passkeys hängen an diesem Host.
+
+### Kostenlose eigene Domain (Recherche vom 22.12.2026)
+
+Ein Worker bekommt eine eigene Domain nur, wenn die Domain als Zone bei Cloudflare liegt. Cloudflare nimmt als Zone nur Domains an, deren übergeordnete Endung auf der Public Suffix List steht. Reine Subdomain-Dienste wie `is-a.dev` oder `js.org` scheiden deshalb aus.
+
+| Angebot | Endungen | Auf der Public Suffix List | Bewertung |
+| --- | --- | --- | --- |
+| EU.org | `name.eu.org`, auch `name.de.eu.org` | ja | Seit 1996, kostenlos und dauerhaft. Prüfung von Hand, Wartezeit von Tagen bis Monaten. Ein Forenbeitrag von 02/2026 meldet, dass keine neuen Anträge mehr angenommen werden (prüfen auf nic.eu.org). |
+| DigitalPlat FreeDomain | `name.dpdns.org`, `name.qzz.io`, `name.us.kg`, `name.xx.kg` | ja | Kostenlos, schnell, Anmeldung mit GitHub-Prüfung, 1 Domain pro Konto. Kleines gemeinnütziges Projekt; `us.kg` wurde laut einer Quelle wegen Missbrauchs zeitweise gesperrt. |
+| Bezahlte Domain bei Cloudflare | z. B. `.com` | – | Rund 10 USD im Jahr zum Selbstkostenpreis, dauerhaft unter eigener Kontrolle. |
+| `workers.dev` | `<worker>.<konto>.workers.dev` | ja | Kostenlos, gehört Cloudflare, stabil. Kein eigener Name. |
+
+Bewertung: Eine kostenlose Domain kann wegfallen. Dann sind App-Links ungültig, und alle Passkeys müssen neu angelegt werden. Darum bleibt `truegames-id` auf `workers.dev`, bis eine dauerhafte Domain feststeht.
+
 ### Konfiguration eines Spiels
 
 ```toml
@@ -579,6 +594,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E13 | 22.12.2026 | Vorerst keine eigene Domain | Kostenlos; `workers.dev` gibt jedem Worker einen eigenen Host | Eigene Domain (rund 10 USD im Jahr) |
 | E14 | 22.12.2026 | Dokumentation nach arc42 auf Deutsch mit Schreibregeln nach STE100 | Gleiches Format für alle Repos | STE100 auf Englisch |
 | E15 | 22.12.2026 | Gastsitze für Spontan-Partien | Spontan mit jemandem spielen, nur über die Website, ohne Konto und ohne App | Anmeldung für alle Online-Partien |
+| E16 | 22.12.2026 | `truegames-id` unter `truegames-id.<konto>.workers.dev`, bis eine eigene Domain feststeht | Kostenlos und stabil; App-Links und Passkeys hängen am Host | Kostenlose Domain (kann wegfallen) |
 
 ## 10. Qualitätsanforderungen
 

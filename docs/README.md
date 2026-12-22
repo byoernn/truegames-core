@@ -13,7 +13,8 @@ Stand: 22.12.2026
 - [ ] Spontan-Partien (nur Gäste): Ende nach 7 Tagen ohne Zug? Vorschlag ja, weil niemand sie von einem anderen Gerät fortsetzen kann.
 - [ ] Apple als Login-Anbieter: kostet 99 USD im Jahr für das Apple Developer Program. Jetzt, später oder nie?
 - [ ] Prüfen, ob Google, Microsoft, Discord und GitHub OAuth-Rücksprünge auf `workers.dev`-Hosts ohne Domain-Prüfung erlauben.
-- [ ] Host von `truegames-id` endgültig festlegen. Die App braucht ihn für App-Links. Vorschlag: `truegames-id.<konto>.workers.dev`, solange es keine eigene Domain gibt.
+- [ ] Eigene Domain: kostenlos (EU.org oder DigitalPlat) oder bezahlt (rund 10 USD im Jahr)? Bis dahin läuft alles unter `workers.dev`. Recherche in `architektur.md`, Kapitel 7.
+- [ ] Name der `workers.dev`-Subdomain des Cloudflare-Kontos nennen (`<konto>`). Die App braucht den vollen Host für App-Links.
 - [ ] Fingerprint von `io.github.byoernn.truegames` für `assetlinks.json` eintragen, sobald die App in der Play Console liegt (Play App Signing).
 - [ ] App-Änderungen für die Anmeldung (Custom Tab mit App-Link, Passkey in der WebView) freigeben. Die TrueGames-App-Session baut sie erst nach Freigabe.
 - [ ] Format-Dateien `truegames.progress` im Repo `truegames-catalog` sind noch nicht gepusht (wartet auf Freigabe des Inhabers).
