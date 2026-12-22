@@ -14,7 +14,9 @@ export function page(lang, title, body, { script = false } = {}) {
 }
 
 export function loginPage(lang, { providers, flow, error, current = null }) {
-  const btns = providers.map((p) => `<a class="btn" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'with', { name: p.label }))}</a>`).join('');
+  // Mit Sitzung: Wege, die das angemeldete Konto schon nutzt, stehen nicht noch einmal da.
+  const used = new Set(current?.providers || []);
+  const btns = providers.filter((p) => !used.has(p.name)).map((p) => `<a class="btn" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'with', { name: p.label }))}</a>`).join('');
   return page(lang, tr(lang, 'title'), `
 <h1>${esc(tr(lang, 'title'))}</h1>
 <p>${esc(tr(lang, 'intro'))}</p>
@@ -23,7 +25,7 @@ ${current ? `<form method="post" action="/login/continue" class="stack"><input t
 <button class="btn primary" type="submit">${esc(current.name ? tr(lang, 'continueAs', { name: current.name }) : tr(lang, 'continueSame'))}</button></form>
 <p class="muted">${esc(tr(lang, 'otherWay'))}</p>` : ''}
 <div class="stack" data-flow="${esc(flow)}" id="flow">
-  <button class="btn ${current ? '' : 'primary'}" type="button" data-passkey="login">${esc(tr(lang, 'passkey'))}</button>
+  ${current?.hasPasskey ? '' : `<button class="btn ${current ? '' : 'primary'}" type="button" data-passkey="login">${esc(tr(lang, 'passkey'))}</button>`}
   ${btns}
   <p class="muted">${esc(tr(lang, 'or'))}</p>
   <button class="btn" type="button" data-passkey="register">${esc(tr(lang, 'passkeyNew'))}</button>
@@ -33,7 +35,8 @@ ${current ? `<form method="post" action="/login/continue" class="stack"><input t
 }
 
 export function accountPage(lang, { summary, providers, flow, csrf, error, ok }) {
-  const d = (ms) => new Date(ms).toISOString().slice(0, 10);
+  // Datum nach Doku-Standard: TT.MM.JJJJ (Deutsch), sonst JJJJ-MM-TT
+  const d = (ms) => { const [y, m, dd] = new Date(ms).toISOString().slice(0, 10).split('-'); return lang === 'de' ? `${dd}.${m}.${y}` : `${y}-${m}-${dd}`; };
   const total = summary.logins.length + summary.passkeys.length;
   const form = (action, label, extra = '', cls = 'btn small') => `<form method="post" action="${action}"><input type="hidden" name="csrf" value="${esc(csrf)}">${extra}<button class="${cls}" type="submit">${esc(label)}</button></form>`;
   const logins = summary.logins.map((l) => `<li>${esc(providerLabel(l.provider))} · ${d(l.added)} ${total > 1 ? form('/konto/remove-login', tr(lang, 'remove'), `<input type="hidden" name="login" value="${esc(l.login)}">`) : ''}</li>`).join('');
@@ -52,7 +55,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}${ok ? `<p clas
 <h2>${esc(tr(lang, 'passkeys'))}</h2><ul>${keys}</ul>
 <h2>${esc(tr(lang, 'addLogin'))}</h2>
 <div class="row" data-flow="${esc(flow)}" id="flow">${add}<button class="btn small" type="button" data-passkey="add">${esc(tr(lang, 'passkeyAdd'))}</button></div>
-<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>
+<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyAddCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>
 ${total < 2 ? `<p class="warn">${esc(tr(lang, 'lastWarn'))}</p>` : ''}
 <div class="stack">
 ${form('/konto/logout', tr(lang, 'logout'), '', 'btn')}
@@ -155,7 +158,7 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
           challenge: unb64(o.challenge), rp: { id: o.rpId, name: 'TrueGames' },
           user: { id: unb64(o.userId), name: o.userName, displayName: o.userName },
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-          authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none', timeout: 120000,
+          authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' }, attestation: 'none', timeout: 120000,
           excludeCredentials: (o.exclude || []).map((id) => ({ type: 'public-key', id: unb64(id) })) } });
       }
       const r = cred.response;

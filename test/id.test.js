@@ -146,7 +146,8 @@ test('OAuth: Code mit PKCE einlösen, nur einmal, pid stabil und pro Person vers
   // Die Seite mit Sitzung zeigt auch alle anderen Wege; „Weiter“ ohne gültiges CSRF-Feld führt zurück zur Seite
   const withSession = await (await a.go(`/login?client=zahlenraten&state=${randomId(24)}&challenge=${'y'.repeat(43)}`)).text();
   assert.match(withSession, /data-passkey="register"/);
-  assert.match(withSession, /href="\/start\/github/);
+  assert.doesNotMatch(withSession, /href="\/start\/github/); // GitHub nutzt das Konto schon
+  assert.match(withSession, /data-passkey="login"/); // noch kein Passkey im Konto
   const bad = await a.go('/login/continue', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=x&f=${encodeURIComponent(withSession.match(/name="f" value="([^"]+)"/)[1].replace(/&amp;/g, '&'))}` });
   assert.match(bad.headers.get('location'), /^\/login\?f=/);
   const r = await exchange(again);

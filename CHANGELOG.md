@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.5.4 – 22.12.2026
+
+- `truegames-id`, Anmeldeseite mit Sitzung: Wege, die das angemeldete Konto schon nutzt, stehen nicht noch einmal da (z. B. GitHub; „Mit Passkey anmelden“, wenn das Konto einen Passkey hat). Überschrift „Oder mit einem anderen Konto anmelden“.
+- Kontoseite: eigene Fehlermeldung für „Passkey hinzufügen“. Passkeys verlangen jetzt die Prüfung am Gerät (`userVerification: 'required'`, dazu `requireResidentKey: true`).
+- Datum auf der Kontoseite als TT.MM.JJJJ (Deutsch).
+
 ## 0.5.3 – 22.12.2026
 
 - `truegames-id`: Die Anmeldeseite leitet bei bestehender Sitzung nicht mehr still weiter (Entscheidung des Inhabers). Sie zeigt oben „Weiter als {Benutzername}“ und darunter alle anderen Wege, auch „Neues Konto mit Passkey“. „Weiter“ ist ein Formular mit CSRF-Feld (`POST /login/continue`).

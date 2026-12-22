@@ -10,7 +10,7 @@ import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.5.3';
+export const ID_VERSION = '0.5.4';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -119,7 +119,11 @@ async function routeLogin(req, env, c, lang) {
   if (!flow) return html(messagePage(lang, tr(lang, 'title'), tr(lang, 'error', { code: 'expired' })), 400);
   // Kein stilles Weiterleiten (Entscheidung des Inhabers): Mit Sitzung bietet die Seite „Weiter als …“ und alle anderen Wege an.
   const s = await session(req, env, c);
-  const current = s ? { name: await acct(env, s.acc).userName(), csrf: await csrfFor(c, s) } : null;
+  let current = null;
+  if (s) {
+    const sum = await acct(env, s.acc).summary();
+    current = { name: sum?.name ?? null, csrf: await csrfFor(c, s), providers: (sum?.logins || []).map((l) => l.provider), hasPasskey: !!sum?.passkeys.length };
+  }
   const providers = Object.values(c.providers);
   const err = url.searchParams.get('e');
   const msg = err === 'login_in_use' ? tr(lang, 'errLoginInUse') : err === 'rate' ? tr(lang, 'errRate') : err ? tr(lang, 'error', { code: err }) : '';
