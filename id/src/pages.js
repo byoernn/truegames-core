@@ -24,7 +24,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
   ${btns}
   <p class="muted">${esc(tr(lang, 'or'))}</p>
   <button class="btn" type="button" data-passkey="register">${esc(tr(lang, 'passkeyNew'))}</button>
-  <p class="error" role="alert" id="pk-error" hidden>${esc(tr(lang, 'passkeyFail'))}</p>
+  <p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>
 </div>
 <p class="muted">${esc(tr(lang, 'privacyShort'))}</p>`, { script: true });
 }
@@ -44,7 +44,7 @@ export function accountPage(lang, { summary, providers, flow, csrf }) {
 <h2>${esc(tr(lang, 'passkeys'))}</h2><ul>${keys}</ul>
 <h2>${esc(tr(lang, 'addLogin'))}</h2>
 <div class="row" data-flow="${esc(flow)}" id="flow">${add}<button class="btn small" type="button" data-passkey="add">${esc(tr(lang, 'passkeyAdd'))}</button></div>
-<p class="error" role="alert" id="pk-error" hidden>${esc(tr(lang, 'passkeyFail'))}</p>
+<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>
 ${total < 2 ? `<p class="warn">${esc(tr(lang, 'lastWarn'))}</p>` : ''}
 <div class="stack">
 ${form('/konto/logout', tr(lang, 'logout'), '', 'btn')}
@@ -121,7 +121,7 @@ const err = document.getElementById('pk-error');
 async function post(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'error');
+  if (!r.ok) { const x = new Error(j.error || 'http_' + r.status); x.server = true; throw x; }
   return j;
 }
 for (const btn of document.querySelectorAll('[data-passkey]')) {
@@ -149,7 +149,11 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
       const done = await post('/passkey/finish', { token: o.token, f, credential: { id: cred.id, response } });
       location.href = done.redirect;
     } catch (e) {
-      if (err) { err.hidden = false; }
+      if (err) {
+        const d = err.dataset;
+        err.textContent = e.name === 'NotAllowedError' || e.name === 'AbortError' ? d.cancel : e.name === 'InvalidStateError' ? d.exists : e.server ? d.server.replace('{code}', e.message) : d.server.replace('{code}', e.name || 'error');
+        err.hidden = false;
+      }
     }
   });
 }

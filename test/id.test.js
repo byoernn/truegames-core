@@ -211,6 +211,10 @@ test('Geräte-Code und Verlängern; gelöschtes Konto wird beim Verlängern abge
   const old = await sign('s'.repeat(32), 'session', { ...data, chk: Date.now() - 2 * 864e5 });
   const r = await fetch(`${base}/api/v1/auth/refresh`, { method: 'POST', body: JSON.stringify({ token: old }) });
   assert.equal(r.status, 401);
+  // Nach dem Löschen: dieselbe GitHub-Person bekommt ein neues Konto mit neuer pid
+  const fresh = await (await exchange(await gameLogin(browser(), 'u5'))).json();
+  assert.match(fresh.pid, /^[\w-]{43}$/);
+  assert.notEqual(fresh.pid, me.pid);
 });
 
 test('Sitze an pid: Partie auf Gerät A anlegen, auf Gerät B weiterspielen, Meine Partien, claim', async () => {

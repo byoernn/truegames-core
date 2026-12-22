@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.4 – 22.12.2026
+
+- `truegames-id`: Genauere Passkey-Fehler. Abbruch oder kein Passkey auf dem Gerät, Passkey schon vorhanden und Serverfehler mit Code haben je eine eigene Meldung.
+- Test: Nach dem Löschen bekommt dieselbe GitHub-Person ein neues Konto mit neuer `pid`.
+
 ## 0.4.3 – 22.12.2026
 
 - Frist: Auch Partien nur mit Angemeldeten enden nach 7 Tagen ohne Zug (Entscheidung des Inhabers). Auslagern entfällt für Version 1.
