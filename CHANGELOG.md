@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.7.4 – 22.12.2026
+
+- `truegames-id`: Neue Oberfläche, zuerst für das Handy gebaut. Die Kontoseite zeigt jeden Bereich als Karte mit Titel, Status und Hauptaktion. Auf schmalen Bildschirmen stehen die Knöpfe untereinander und nutzen die volle Breite. Tippflächen sind mindestens 48 px hoch.
+- `truegames-id`: Gefährliche Aktionen sind rot und fragen vorher nach (Entfernen, neue Wiederherstellungscodes, Konto löschen). Konto löschen steht in einer eigenen Karte am Ende.
+- `truegames-id`: Die Seite mit den Wiederherstellungscodes warnt davor, die Codes zu teilen oder Screenshots davon zu verschicken.
+- `truegames-id`: Die Anmeldeseite zeigt kein einzelnes „oder“ mehr, wenn nur „Weiter als …“ und „Neues Konto“ übrig sind.
+
 ## 0.7.3 – 22.12.2026
 
 - `truegames-diag`: Querschläger (`querschlaeger`) in `SERVICES`. Der Worker des Spiels leitet `POST /api/v1/diag` per Service Binding `DIAG` weiter.

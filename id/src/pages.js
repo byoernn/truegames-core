@@ -23,11 +23,11 @@ export function loginPage(lang, { providers, flow, error, current = null }) {
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 ${current ? `<form method="post" action="/login/continue" class="stack"><input type="hidden" name="csrf" value="${esc(current.csrf)}"><input type="hidden" name="f" value="${esc(flow)}">
 <button class="btn primary" type="submit">${esc(current.name ? tr(lang, 'continueAs', { name: current.name }) : tr(lang, 'continueSame'))}</button></form>
-<p class="muted">${esc(tr(lang, 'otherWay'))}</p>` : ''}
+<p class="muted">${esc(tr(lang, current.hasPasskey && !btns ? 'otherAccount' : 'otherWay'))}</p>` : ''}
 <div class="stack" data-flow="${esc(flow)}" id="flow">
   ${current?.hasPasskey ? '' : `<button class="btn ${current ? '' : 'primary'}" type="button" data-passkey="login">${esc(tr(lang, 'passkey'))}</button>`}
   ${btns}
-  <p class="muted">${esc(tr(lang, 'or'))}</p>
+  ${current?.hasPasskey && !btns ? '' : `<p class="sep"><span>${esc(tr(lang, 'or'))}</span></p>`}
   <button class="btn" type="button" data-passkey="register">${esc(tr(lang, 'passkeyNew'))}</button>
   <p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}" data-noplatform="${esc(tr(lang, 'passkeyNoPlatform'))}" data-nowebauthn="${esc(tr(lang, 'passkeyNoWebAuthn'))}">${esc(tr(lang, 'passkeyFail'))}</p>
 <p class="muted" id="pk-hint" hidden>${esc(tr(lang, 'passkeyHintAndroid'))}</p>
@@ -38,47 +38,48 @@ ${current ? `<form method="post" action="/login/continue" class="stack"><input t
 export function accountPage(lang, { summary, providers, flow, csrf, error, ok, fresh = true }) {
   // Datum nach Doku-Standard: TT.MM.JJJJ (Deutsch), sonst JJJJ-MM-TT
   const d = (ms) => { const [y, m, dd] = new Date(ms).toISOString().slice(0, 10).split('-'); return lang === 'de' ? `${dd}.${m}.${y}` : `${y}-${m}-${dd}`; };
+  const sec = summary.security;
   const total = summary.logins.length + summary.passkeys.length;
-  const form = (action, label, extra = '', cls = 'btn small') => `<form method="post" action="${action}"><input type="hidden" name="csrf" value="${esc(csrf)}">${extra}<button class="${cls}" type="submit">${esc(label)}</button></form>`;
-  const logins = summary.logins.map((l) => `<li>${esc(providerLabel(l.provider))} · ${d(l.added)} ${total > 1 ? form('/konto/remove-login', tr(lang, 'remove'), `<input type="hidden" name="login" value="${esc(l.login)}">`) : ''}</li>`).join('');
-  const keys = summary.passkeys.map((k) => `<li>${esc(tr(lang, 'passkeyItem', { date: d(k.added) }))} ${total > 1 ? form('/konto/remove-passkey', tr(lang, 'remove'), `<input type="hidden" name="cred" value="${esc(k.credId)}">`) : ''}</li>`).join('');
+  const factor = summary.passkeys.length > 0 || sec.totp;
+  // Formular mit einem Knopf; confirm: Rückfrage vor dem Absenden
+  const form = (action, label, { extra = '', cls = 'btn', confirm = '' } = {}) => `<form method="post" action="${action}"${confirm ? ` data-confirm="${esc(confirm)}"` : ''}><input type="hidden" name="csrf" value="${esc(csrf)}">${extra}<button class="${cls}" type="submit">${esc(label)}</button></form>`;
+  const removeBtn = (action, field, value, what) => (total > 1 ? form(action, tr(lang, 'remove'), { extra: `<input type="hidden" name="${field}" value="${esc(value)}">`, cls: 'btn danger small', confirm: tr(lang, 'removeConfirm', { what }) }) : '');
+  const item = (title, sub, action = '') => `<li class="item"><div><strong>${esc(title)}</strong><span class="muted">${esc(sub)}</span></div>${action}</li>`;
+  const card = (title, status, body, cls = '') => `<section class="card ${cls}"><h2>${esc(title)}</h2>${status ? `<p class="status">${status}</p>` : ''}${body}</section>`;
+  const on = (yes, text) => `<span class="dot ${yes ? 'on' : 'off'}" aria-hidden="true"></span>${esc(text)}`;
+
+  const logins = summary.logins.map((l) => item(providerLabel(l.provider), tr(lang, 'since', { date: d(l.added) }), removeBtn('/konto/remove-login', 'login', l.login, providerLabel(l.provider)))).join('');
   const add = providers.filter((p) => !summary.logins.some((l) => l.provider === p.name))
-    .map((p) => `<a class="btn small" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(p.label)}</a>`).join('');
+    .map((p) => `<a class="btn" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'connect', { name: p.label }))}</a>`).join('');
+  const keys = summary.passkeys.map((k) => item(tr(lang, 'passkey1'), tr(lang, 'since', { date: d(k.added) }), removeBtn('/konto/remove-passkey', 'cred', k.credId, tr(lang, 'passkey1')))).join('');
+
   return page(lang, tr(lang, 'account'), `
 <h1>${esc(tr(lang, 'account'))}</h1>
 <p class="muted">${esc(tr(lang, 'created', { date: d(summary.created) }))}</p>
-<h2>${esc(tr(lang, 'username'))}</h2>
-<form method="post" action="/konto/name" class="stack"><input type="hidden" name="csrf" value="${esc(csrf)}">
+${error ? `<p class="note error" role="alert">${esc(error)}</p>` : ''}${ok ? `<p class="note ok" role="status">${esc(ok)}</p>` : ''}
+${fresh ? '' : `<p class="note">${esc(tr(lang, 'confirmHint'))}</p>`}
+${card(tr(lang, 'username'), '', `<form method="post" action="/konto/name" class="stack"><input type="hidden" name="csrf" value="${esc(csrf)}">
 <label>${esc(tr(lang, 'usernameHint'))}<input name="name" maxlength="16" autocomplete="nickname" value="${esc(summary.name || '')}"></label>
-<button class="btn small" type="submit">${esc(tr(lang, 'save'))}</button></form>
-${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}${ok ? `<p class="muted" role="status">${esc(ok)}</p>` : ''}
-<h2>${esc(tr(lang, 'logins'))}</h2><ul>${logins}</ul>
-<h2>${esc(tr(lang, 'passkeys'))}</h2><ul>${keys}</ul>
-<h2>${esc(tr(lang, 'addLogin'))}</h2>
-<div class="row" data-flow="${esc(flow)}" id="flow">${add}<button class="btn small" type="button" data-passkey="add">${esc(tr(lang, 'passkeyAdd'))}</button></div>
+<div class="actions"><button class="btn" type="submit">${esc(tr(lang, 'save'))}</button></div></form>`)}
+${card(tr(lang, 'logins'), '', `${total < 2 ? `<p class="warn">${esc(tr(lang, 'lastWarn'))}</p>` : ''}<ul class="items">${logins}</ul>${add ? `<div class="actions">${add}</div>` : ''}`)}
+${card(tr(lang, 'passkeys'), on(summary.passkeys.length > 0, summary.passkeys.length ? tr(lang, 'pkCount', { n: summary.passkeys.length }) : tr(lang, 'pkNone')),
+  `<p class="muted">${esc(tr(lang, 'pkExplain'))}</p>${keys ? `<ul class="items">${keys}</ul>` : ''}
+<div class="actions" data-flow="${esc(flow)}" id="flow"><button class="btn primary" type="button" data-passkey="add">${esc(tr(lang, 'passkeyAdd'))}</button></div>
 <p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyAddCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}" data-noplatform="${esc(tr(lang, 'passkeyNoPlatform'))}" data-nowebauthn="${esc(tr(lang, 'passkeyNoWebAuthn'))}">${esc(tr(lang, 'passkeyFail'))}</p>
-<p class="muted" id="pk-hint" hidden>${esc(tr(lang, 'passkeyHintAndroid'))}</p>
-${total < 2 ? `<p class="warn">${esc(tr(lang, 'lastWarn'))}</p>` : ''}
-${securitySection(lang, summary, form, d)}
-${fresh ? '' : `<p class="muted">${esc(tr(lang, 'confirmHint'))}</p>`}
-<div class="stack">
-${form('/konto/logout', tr(lang, 'logout'), '', 'btn')}
-${form('/konto/logout-all', tr(lang, 'logoutAll'), '', 'btn')}
-<form method="post" action="/konto/delete" data-confirm="${esc(tr(lang, 'deleteConfirm'))}"><input type="hidden" name="csrf" value="${esc(csrf)}"><button class="btn danger" type="submit">${esc(tr(lang, 'delete'))}</button></form>
-</div>`, { script: true });
-}
-
-function securitySection(lang, summary, form, d) {
-  const sec = summary.security;
-  const factor = summary.passkeys.length > 0 || sec.totp;
-  const totp = sec.totp
-    ? `<li>${esc(tr(lang, 'totpOn', { date: d(sec.totpAdded) }))} ${form('/konto/totp-remove', tr(lang, 'remove'))}</li>`
-    : `<li>${esc(tr(lang, 'totpOff'))} ${form('/konto/totp-start', tr(lang, 'totpSetup'))}</li>`;
-  const req = factor
-    ? `<li>${esc(tr(lang, sec.require2 ? 'require2On' : 'require2Off'))} ${form('/konto/require2', tr(lang, sec.require2 ? 'turnOff' : 'turnOn'), `<input type="hidden" name="on" value="${sec.require2 ? '0' : '1'}">`)}</li>`
-    : `<li class="muted">${esc(tr(lang, 'require2Need'))}</li>`;
-  const rec = factor ? `<li>${esc(tr(lang, 'recoveryLeft', { n: sec.recoveryLeft }))} ${form('/konto/recovery-new', tr(lang, 'recoveryNew'))}</li>` : '';
-  return `<h2>${esc(tr(lang, 'security'))}</h2><p class="muted">${esc(tr(lang, 'securityHint'))}</p><ul>${req}${totp}${rec}</ul>`;
+<p class="muted" id="pk-hint" hidden>${esc(tr(lang, 'passkeyHintAndroid'))}</p>`)}
+${card(tr(lang, 'totpCard'), on(sec.totp, sec.totp ? tr(lang, 'totpStatusOn', { date: d(sec.totpAdded) }) : tr(lang, 'totpStatusOff')),
+  `<p class="muted">${esc(tr(lang, 'totpExplain'))}</p><div class="actions">${sec.totp
+    ? form('/konto/totp-remove', tr(lang, 'remove'), { cls: 'btn danger', confirm: tr(lang, 'removeConfirm', { what: tr(lang, 'totpCard') }) })
+    : form('/konto/totp-start', tr(lang, 'totpSetup'), { cls: 'btn primary' })}</div>`)}
+${card(tr(lang, 'require2Title'), on(factor && sec.require2, factor ? tr(lang, sec.require2 ? 'statusOn' : 'statusOff') : tr(lang, 'statusOff')),
+  factor
+    ? `<p class="muted">${esc(tr(lang, 'require2Explain'))}</p><div class="actions">${form('/konto/require2', tr(lang, sec.require2 ? 'turnOff' : 'turnOn'), { extra: `<input type="hidden" name="on" value="${sec.require2 ? '0' : '1'}">` })}</div>`
+    : `<p class="muted">${esc(tr(lang, 'require2NeedShort'))}</p>`)}
+${factor ? card(tr(lang, 'recoveryTitle'), on(sec.recoveryLeft > 0, tr(lang, 'recoveryStatus', { n: sec.recoveryLeft })),
+  `<p class="muted">${esc(tr(lang, 'recoveryExplain'))}</p><div class="actions">${form('/konto/recovery-new', tr(lang, 'recoveryNew'), { confirm: sec.recoveryLeft ? tr(lang, 'recoveryNewConfirm') : '' })}</div>`) : ''}
+${card(tr(lang, 'sessionTitle'), '', `<div class="actions">${form('/konto/logout', tr(lang, 'logout'))}${form('/konto/logout-all', tr(lang, 'logoutAll'))}</div>`)}
+${card(tr(lang, 'delete'), '', `<p class="muted">${esc(tr(lang, 'deleteExplain'))}</p>
+<div class="actions">${form('/konto/delete', tr(lang, 'delete'), { cls: 'btn danger', confirm: tr(lang, 'deleteConfirm') })}</div>`, 'danger-zone')}`, { script: true });
 }
 
 /** Felder für Code-Eingabe und Passkey-Knopf (zweiter Schritt und Bestätigung). */
@@ -130,6 +131,7 @@ export function recoveryPage(lang, codes) {
 <p>${esc(tr(lang, 'recoveryIntro'))}</p>
 <ul class="codes">${codes.map((x) => `<li class="code">${esc(x)}</li>`).join('')}</ul>
 <p class="warn">${esc(tr(lang, 'recoveryWarn'))}</p>
+<p class="muted">${esc(tr(lang, 'recoveryShare'))}</p>
 <a class="btn primary" href="/konto?ok=saved">${esc(tr(lang, 'recoveryDone'))}</a>`);
 }
 
@@ -137,7 +139,7 @@ export function codePage(lang, { loggedIn, flow, csrf, message, done }) {
   if (done) return page(lang, tr(lang, 'codeTitle'), `<h1>${esc(tr(lang, 'codeTitle'))}</h1><p>${esc(tr(lang, 'codeDone'))}</p>`);
   const body = loggedIn
     ? `<form method="post" action="/code" class="stack"><input type="hidden" name="csrf" value="${esc(csrf)}">
-<label>${esc(tr(lang, 'codeIntro'))}<input name="user_code" maxlength="9" autocomplete="one-time-code" autocapitalize="characters" required></label>
+<label>${esc(tr(lang, 'codeIntro'))}<input name="user_code" class="upper" maxlength="9" autocomplete="one-time-code" autocapitalize="characters" required></label>
 <button class="btn primary" type="submit">${esc(tr(lang, 'codeGo'))}</button></form>`
     : `<p>${esc(tr(lang, 'codeLogin'))}</p><a class="btn primary" href="/login?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'title'))}</a>`;
   return page(lang, tr(lang, 'codeTitle'), `<h1>${esc(tr(lang, 'codeTitle'))}</h1>${message ? `<p class="error" role="alert">${esc(message)}</p>` : ''}${body}`);
@@ -190,16 +192,34 @@ export function providerLabel(name) {
   return { google: 'Google', microsoft: 'Microsoft', discord: 'Discord', github: 'GitHub' }[name] || name;
 }
 
-export const ID_CSS = `:root{color-scheme:light dark;--bg:#faf8f2;--fg:#1d2433;--muted:#5b6475;--line:#1d2433;--primary:#1f4fb5;--danger:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#161a22;--fg:#eef1f6;--muted:#a7b0c0;--line:#eef1f6;--primary:#8fb4ff;--danger:#ff8a80}}
+export const ID_CSS = `:root{color-scheme:light dark;--bg:#faf8f2;--card:#ffffff;--fg:#1d2433;--muted:#5b6475;--line:#c9cdd6;--strong:#1d2433;--primary:#1f4fb5;--on-primary:#ffffff;--danger:#b3261e;--ok:#1e7d32}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--fg:#eef1f6;--muted:#a7b0c0;--line:#394150;--strong:#eef1f6;--primary:#8fb4ff;--on-primary:#0d1220;--danger:#ff8a80;--ok:#81c995}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif}
-main{max-width:30rem;margin:0 auto;padding:24px 16px}h1{font-size:1.6rem;margin:0 0 .5rem}h2{font-size:1.1rem;margin:1.2rem 0 .4rem}
-.stack{display:flex;flex-direction:column;gap:10px;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:8px}
-.btn{display:block;text-align:center;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:transparent;color:inherit;text-decoration:none;font:inherit;cursor:pointer}
-.btn.small{display:inline-block;padding:4px 10px;font-size:.9rem}.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--bg)}.btn.danger{border-color:var(--danger);color:var(--danger)}
-.muted{color:var(--muted)}.error{color:var(--danger)}.warn{color:var(--danger);font-weight:600}ul{padding-left:1.2rem}li{margin:6px 0}li form{display:inline}
-input{font:inherit;padding:8px;border:2px solid var(--line);border-radius:8px;background:transparent;color:inherit;width:100%;text-transform:uppercase;letter-spacing:.1em}
-label{display:flex;flex-direction:column;gap:6px}input.plain{text-transform:none}.totp-pick{display:flex;flex-direction:column}.totp-open{order:2}.qrbox{order:1;max-width:16rem;margin:8px auto}@media (pointer:coarse){.totp-open{order:1}.qrbox{order:2}}.qr{width:100%;height:auto;display:block}.code{font-family:ui-monospace,monospace;font-size:1.1rem;letter-spacing:.08em}.codes{columns:2;list-style:none;padding:0}footer{margin-top:2rem;font-size:.9rem}footer a{color:var(--muted)}`;
+main{max-width:34rem;margin:0 auto;padding:20px 14px 32px}h1{font-size:1.6rem;line-height:1.25;margin:0 0 .25rem}h2{font-size:1.1rem;margin:0 0 .5rem}p{margin:.5rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.card.danger-zone{border-color:var(--danger)}
+.status{display:flex;align-items:center;gap:8px;font-weight:600;margin:0 0 .4rem}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--muted)}.dot.on{background:var(--ok)}
+.stack{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.actions{display:flex;flex-direction:column;gap:10px;margin-top:12px}.actions form{display:contents}
+@media (min-width:600px){.actions{flex-direction:row;flex-wrap:wrap}.actions .btn{width:auto;min-width:10rem}}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:10px 16px;border:2px solid var(--strong);border-radius:12px;background:transparent;color:inherit;text-decoration:none;font:inherit;font-weight:600;cursor:pointer;text-align:center}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+.btn.small{width:auto;min-height:44px;padding:6px 14px;font-size:.95rem;white-space:nowrap}
+.items{list-style:none;padding:0;margin:8px 0}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}.item div{display:flex;flex-direction:column;min-width:0}.item form{flex:none}
+.muted{color:var(--muted)}.error{color:var(--danger)}.warn{color:var(--danger);font-weight:600}
+.note{border-left:4px solid var(--line);padding:8px 12px;background:var(--card);border-radius:6px}.note.ok{border-color:var(--ok)}.note.error{border-color:var(--danger)}
+.sep{display:flex;align-items:center;gap:10px;color:var(--muted);margin:4px 0}.sep::before,.sep::after{content:"";flex:1;border-top:1px solid var(--line)}
+input{font:inherit;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:transparent;color:inherit;width:100%}
+input:focus{outline:2px solid var(--primary);outline-offset:1px;border-color:var(--primary)}input.upper{text-transform:uppercase;letter-spacing:.1em}
+label{display:flex;flex-direction:column;gap:6px}input.plain{text-transform:none}
+.totp-pick{display:flex;flex-direction:column}.totp-open{order:2}.qrbox{order:1;max-width:16rem;width:100%;margin:8px auto}@media (pointer:coarse){.totp-open{order:1}.qrbox{order:2}}
+.qr{width:100%;height:auto;display:block;border-radius:8px}.code{font-family:ui-monospace,monospace;font-size:1.1rem;letter-spacing:.08em;overflow-wrap:anywhere}
+.codes{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;list-style:none;padding:0}
+a:focus-visible,button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+footer{margin-top:2rem;font-size:.9rem}footer a{color:var(--muted)}`;
 
 // Skript der Seiten: Passkey-Abläufe und Bestätigung beim Löschen.
 export const ID_JS = `const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
