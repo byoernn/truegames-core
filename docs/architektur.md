@@ -255,7 +255,7 @@ Eine Partie belegt wenige KB. Das Auslagern ist ein Notfallweg, der voraussichtl
 | --- | --- | --- |
 | Lobby | Beitritte möglich | Start durch Gastgeber, oder Verfall nach 24 h ohne Start |
 | Läuft | Züge ohne Zeitdruck | Ende nach den Regeln des Spiels |
-| Ruht | Niemand zieht | Keine Frist. Ausnahme Spontan-Partie: Ende nach 7 Tagen ohne Zug (Vorschlag) |
+| Ruht | Niemand zieht | Keine Frist. Ausnahme Spontan-Partie: Ende nach 7 Tagen ohne Zug |
 | Beendet | Ergebnis steht fest | Server löscht nach 7 Tagen |
 | Gelöscht | Gastgeber hat gelöscht, oder Frist abgelaufen | – |
 | Ausgelagert | Stand liegt nur beim Gastgeber | Wiederherstellen |
@@ -266,14 +266,14 @@ Eine Partie belegt wenige KB. Das Auslagern ist ein Notfallweg, der voraussichtl
 
 | Worker | Host (vorläufig) | Inhalt |
 | --- | --- | --- |
-| `kaesekaestchen` | `kaesekaestchen.<konto>.workers.dev` | Spiel-Assets, Kern, Plugin, `GameRoom`, `Gate` |
-| `truegames-id` | `truegames-id.<konto>.workers.dev` | Anmeldung, `Account`, `LoginIndex` |
-| weitere Spiele | `<spiel>.<konto>.workers.dev` | je ein eigener Worker |
+| `kaesekaestchen` | `kaesekaestchen.byoernn.workers.dev` | Spiel-Assets, Kern, Plugin, `GameRoom`, `Gate` |
+| `truegames-id` | `truegames-id.byoernn.workers.dev` | Anmeldung, `Account`, `LoginIndex` |
+| weitere Spiele | `<spiel>.byoernn.workers.dev` | je ein eigener Worker |
 | später: Wichtel-App v2 | eigener Worker | Möglicher weiterer Nutzer von Kern und `truegames-id` |
 
 Jeder Worker bekommt unter `workers.dev` kostenlos eine eigene Subdomain. Eine eigene Domain kostet Geld (bei Cloudflare für .com rund 10 USD im Jahr). Laut Katalog-README ist ein eigener Host pro Spiel Pflicht für die Freigabe. Die `workers.dev`-Subdomain erfüllt das vorläufig.
 
-`truegames-id` läuft unter `truegames-id.<konto>.workers.dev`, solange es keine eigene Domain gibt. App-Links und Passkeys hängen an diesem Host.
+`truegames-id` läuft unter `truegames-id.byoernn.workers.dev`, solange es keine eigene Domain gibt. App-Links und Passkeys hängen an diesem Host.
 
 ### Kostenlose eigene Domain (Recherche vom 22.12.2026)
 
@@ -284,9 +284,9 @@ Ein Worker bekommt eine eigene Domain nur, wenn die Domain als Zone bei Cloudfla
 | EU.org | `name.eu.org`, auch `name.de.eu.org` | ja | Seit 1996, kostenlos und dauerhaft. Prüfung von Hand, Wartezeit von Tagen bis Monaten. Ein Forenbeitrag von 02/2026 meldet, dass keine neuen Anträge mehr angenommen werden (prüfen auf nic.eu.org). |
 | DigitalPlat FreeDomain | `name.dpdns.org`, `name.qzz.io`, `name.us.kg`, `name.xx.kg` | ja | Kostenlos, schnell, Anmeldung mit GitHub-Prüfung, 1 Domain pro Konto. Kleines gemeinnütziges Projekt; `us.kg` wurde laut einer Quelle wegen Missbrauchs zeitweise gesperrt. |
 | Bezahlte Domain bei Cloudflare | z. B. `.com` | – | Rund 10 USD im Jahr zum Selbstkostenpreis, dauerhaft unter eigener Kontrolle. |
-| `workers.dev` | `<worker>.<konto>.workers.dev` | ja | Kostenlos, gehört Cloudflare, stabil. Kein eigener Name. |
+| `workers.dev` | `<worker>.byoernn.workers.dev` | ja | Kostenlos, gehört Cloudflare, stabil. Kein eigener Name. |
 
-Bewertung: Eine kostenlose Domain kann wegfallen. Dann sind App-Links ungültig, und alle Passkeys müssen neu angelegt werden. Darum bleibt `truegames-id` auf `workers.dev`, bis eine dauerhafte Domain feststeht.
+Bewertung: Eine kostenlose Domain kann wegfallen. Dann sind App-Links ungültig, und alle Passkeys müssen neu angelegt werden. Darum bleibt `truegames-id` auf `workers.dev`. Eine eigene Domain kommt nur, falls sie nötig wird (Entscheidung des Inhabers am 22.12.2026).
 
 ### Konfiguration eines Spiels
 
@@ -409,7 +409,7 @@ Regeln für Gäste:
 - Der Server speichert nur den SHA-256-Hash des Sitz-Schlüssels. Der Schlüssel steht nie in einer URL.
 - Wer die Browserdaten löscht oder das Gerät wechselt, verliert den Gastsitz. Der Gastgeber kann ihn dann als aufgegeben markieren.
 - Nach einer Anmeldung bindet `claim` den Gastsitz an das `pid`.
-- Vorschlag: Eine Spontan-Partie endet nach 7 Tagen ohne Zug. Niemand kann sie von einem anderen Gerät fortsetzen, und so bleibt der Speicher frei. Spontan-Partien werden nie ausgelagert.
+- Eine Spontan-Partie endet nach 7 Tagen ohne Zug. Niemand kann sie von einem anderen Gerät fortsetzen, und so bleibt der Speicher frei. Spontan-Partien werden nie ausgelagert.
 - Gäste sammeln keinen geräteübergreifenden Fortschritt. `truegames.progress` zählt auf dem Gerät trotzdem mit.
 
 Anbieter für die Anmeldung:
@@ -596,7 +596,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E13 | 22.12.2026 | Vorerst keine eigene Domain | Kostenlos; `workers.dev` gibt jedem Worker einen eigenen Host | Eigene Domain (rund 10 USD im Jahr) |
 | E14 | 22.12.2026 | Dokumentation nach arc42 auf Deutsch mit Schreibregeln nach STE100 | Gleiches Format für alle Repos | STE100 auf Englisch |
 | E15 | 22.12.2026 | Gastsitze für Spontan-Partien | Spontan mit jemandem spielen, nur über die Website, ohne Konto und ohne App | Anmeldung für alle Online-Partien |
-| E16 | 22.12.2026 | `truegames-id` unter `truegames-id.<konto>.workers.dev`, bis eine eigene Domain feststeht | Kostenlos und stabil; App-Links und Passkeys hängen am Host | Kostenlose Domain (kann wegfallen) |
+| E16 | 22.12.2026 | `truegames-id` unter `truegames-id.byoernn.workers.dev`, bis eine eigene Domain feststeht | Kostenlos und stabil; App-Links und Passkeys hängen am Host | Kostenlose Domain (kann wegfallen) |
 
 ## 10. Qualitätsanforderungen
 
