@@ -24,4 +24,7 @@ Stand: 22.12.2026
 - [ ] `truegames-id` deployt nicht automatisch. Neue Versionen deployt eine Session mit `npx wrangler deploy --config id/wrangler.toml`, oder der Inhaber verbindet den Worker mit Workers Builds.
 - [ ] Konto löschen: Laufende Partien zeigen den Sitz noch nicht als aufgegeben. Das Spiel merkt das Löschen erst beim Verlängern des Tokens.
 - [x] Frist: Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung (Entscheidung des Inhabers, 22.12.2026). Auslagern entfällt für Version 1.
+- [x] Diagnose-Collector `truegames-diag` gebaut und deployt (22.12.2026, docs/diagnose.md, E21).
+- [ ] Eigener API-Token nur zum Lesen von Workers Observability (Inhaber). Bis dahin liest die Session mit dem vorhandenen Token.
+- [ ] Passkey auf Android: „Passkey hinzufügen“ scheitert sofort ohne Dialog (HMD Skyline, Android 15). Fehlerbericht `passkey_report` in Workers Logs, Ursache offen.
 - [ ] Passkey-Attestation wird nicht geprüft (Attestation „none“). Das reicht für Anmeldungen.

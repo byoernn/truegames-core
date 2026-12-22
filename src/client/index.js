@@ -7,6 +7,7 @@ import { inlineAi, workerAi } from './ai.js';
 export { LocalRoom } from './local-room.js';
 export { RemoteRoom, seatKeyStore } from './remote-room.js';
 export { createAuth, inAppWebView } from './auth.js';
+export { createDiag } from './diag.js';
 export { checkName, sameName, MAX_NAME } from '../shared/names.js';
 export { CORE_VERSION } from '../shared/engine.js';
 

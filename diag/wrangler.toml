@@ -1,0 +1,24 @@
+# Worker truegames-diag (docs/diagnose.md). Deploy aus dem Repo-Wurzelverzeichnis: npx wrangler deploy --config diag/wrangler.toml
+# Geheimnis DIAG_SALT setzt nur der Inhaber oder eine Session mit seiner Freigabe (docs/betrieb.md). Es steht nie hier.
+name = "truegames-diag"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+# Nur eigene Zeilen (ein Eintrag = eine Zeile). Keine Request-Metadaten (IP, Header).
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = false
+
+[vars]
+# Erlaubte service.name außer truegames-app (Spiel-IDs, durch Komma getrennt)
+SERVICES = "kaesekaestchen"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]

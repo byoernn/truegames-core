@@ -111,12 +111,13 @@ export class Ticket extends DurableObject {
 
 /** Zähler pro Schlüssel und Zeitfenster, für neue Konten pro Adress-Hash. */
 export class Limiter extends DurableObject {
-  async hit(limit, windowMs) {
+  /** Zählt n Einheiten im Fenster. false, wenn die Grenze damit überschritten wäre. */
+  async hit(limit, windowMs, n = 1) {
     const now = Date.now();
     const w = (await this.ctx.storage.get('w')) || { start: now, n: 0 };
     if (now - w.start > windowMs) { w.start = now; w.n = 0; }
-    if (w.n >= limit) return false;
-    w.n++;
+    if (w.n + n > limit) return false;
+    w.n += n;
     await this.ctx.storage.put('w', w);
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(w.start + windowMs * 2);
     return true;

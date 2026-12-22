@@ -8,6 +8,7 @@
 //   POST /api/v1/auth/device      → { deviceCode, userCode, url, interval, expiresIn }
 //   POST /api/v1/auth/device/poll { deviceCode } → { status } oder { status: 'ok', token, pid, exp }
 //   POST /api/v1/auth/refresh     { token, fresh? } → { token, pid, exp, name? } (fresh: Konto sofort bei truegames-id prüfen, liefert den Benutzernamen)
+//   POST /api/v1/diag             OTLP/HTTP JSON → weiter an truegames-diag (Service Binding DIAG) → { run, accepted, rejected }
 //   GET  /api/v1/me/games         (Bearer-Token) → { games: [{ code, seats, at }] }
 import { isCode, randomCode, sha256 } from '../shared/protocol.js';
 import { CORE_VERSION } from '../shared/engine.js';
@@ -53,6 +54,7 @@ async function api(request, env, url, plugin, salt, client) {
     if (!s) return json({ error: 'login_required' }, 401);
     return json({ games: await gate.list(s.pid) });
   }
+  if (parts[1] === 'diag' && parts.length === 2) return diagRoute(request, env, plugin, salt);
   if (parts[1] !== 'games') return json({ error: 'not_found' }, 404);
 
   if (parts.length === 2 && request.method === 'POST') {
@@ -163,4 +165,21 @@ async function auth(request, env, parts, gate, salt, client) {
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
+const DIAG_LIMIT = 64 * 1024;
+
+// Diagnose (docs/diagnose.md 6.1): Das Spiel erzwingt service.name = Spiel-ID und leitet an truegames-diag weiter.
+async function diagRoute(request, env, plugin, salt) {
+  if (!env.DIAG) return json({ error: 'diag_disabled' }, 404);
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return json({ error: 'unsupported' }, 415);
+  if (Number(request.headers.get('content-length') || 0) > DIAG_LIMIT) return json({ error: 'too_large' }, 413);
+  const text = await request.text();
+  if (text.length > DIAG_LIMIT) return json({ error: 'too_large' }, 413);
+  let payload;
+  try { payload = JSON.parse(text); } catch { return json({ error: 'invalid' }, 400); }
+  const r = await env.DIAG.ingest(payload, { service: plugin.id, ipKey: await who(request, salt) });
+  return json(r.body, r.status);
 }

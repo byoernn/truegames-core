@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.6.0 – 22.12.2026
+
+Diagnose (docs/diagnose.md, Schritte D1 bis D3):
+- `src/shared/diag.js` (Export `truegames-core/diag`): Datenmodell OTLP/JSON, `redact()`, `normalize()`, `makeRecord()`, `makeRequest()`, Lauf-ID.
+- Neuer Worker `truegames-diag` in `diag/`: `POST /v1/logs` (OTLP/HTTP JSON für die TrueGames-App), RPC `DiagService.ingest` für Spiel-Worker, `GET /health`. Prüft, schwärzt noch einmal, schreibt pro Eintrag eine JSON-Zeile in Workers Logs. Grenzen: 64 KB und 200 Einträge pro Anfrage, 60 Anfragen pro Stunde pro IP-Hash, 2.000 Einträge pro Lauf und Tag. Keine Browser-Origins, keine IP-Adressen.
+- Spiel-Worker: Route `POST /api/v1/diag` mit Service Binding `DIAG`; `service.name` ist immer die Spiel-ID. Ohne Binding `404 diag_disabled`.
+- Client: `createDiag()` mit Ringpuffer in `localStorage` (`truegames.diag.v1`, 400 KB), Versand alle 10 s und bei `pagehide`, Erfassen von `error`, `unhandledrejection`, `console.error`/`warn`, Ladezeiten und Netzfehlern der eigenen API, Datei-Export oder Übergabe an `window.TrueGames` in der App, Ende nach 24 Stunden.
+- `Limiter.hit()` zählt jetzt optional mehrere Einheiten auf einmal.
+
 ## 0.5.6 – 22.12.2026
 
 - `truegames-id`: Scheitert ein Passkey, meldet die Seite technische Angaben an `POST /passkey/report` (Fehlername, Meldung, ob das Gerät einen Plattform-Authenticator hat, Fähigkeiten des Browsers, User-Agent). Der Worker schreibt sie nur in die Logausgabe für `wrangler tail`, ohne Konto- oder IP-Bezug. Zur Fehlersuche bei Passkeys auf Android. Workers Logs für `truegames-id` eingeschaltet (`invocation_logs = false`, also ohne IP und Header); eine Session liest sie über die Workers Observability API, 7 Tage Aufbewahrung.

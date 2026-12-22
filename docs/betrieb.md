@@ -62,3 +62,10 @@ Ohne `ID`, `ID_URL` oder `SESSION_SECRET` meldet `/api/v1/auth/config` `enabled:
 ## Logs von truegames-id
 
 `truegames-id` schreibt eigene Zeilen (`id_error`, `passkey_report`) in Workers Logs. Request-Metadaten wie IP-Adresse und Header sind ausgeschaltet (`invocation_logs = false`). Cloudflare speichert 7 Tage. Lesen: `POST /accounts/{id}/workers/observability/telemetry/query` mit Filter `$metadata.service = truegames-id`. `wrangler tail` geht aus Cloud-Sessions nicht, weil der Host `tail.developers.workers.dev` gesperrt ist.
+
+## Diagnose-Collector truegames-diag
+
+- Deploy aus dem Repo-Wurzelverzeichnis: `npx wrangler deploy --config diag/wrangler.toml`.
+- Geheimnis `DIAG_SALT` (Salz für den Hash der IP-Adresse): `npx wrangler secret put DIAG_SALT --config diag/wrangler.toml`.
+- Neue Spiele: Spiel-ID in `SERVICES` eintragen und im Spiel ein Service Binding `DIAG` auf `truegames-diag`, Entrypoint `DiagService`, anlegen.
+- Lesen: Workers Observability API wie oben, Filter `$metadata.service = truegames-diag` und Suche nach der Lauf-ID. Jede Zeile ist JSON mit `diag`, `run`, `service`, `version`, `severity`, `event`, `body`, `attrs`, `t`.

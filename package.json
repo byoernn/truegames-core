@@ -1,6 +1,6 @@
 {
   "name": "truegames-core",
-  "version": "0.5.6",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "TrueGames CoreService: Partie-Ablauf, Client-Bibliothek, Online-Server, Testkit",
@@ -12,13 +12,15 @@
     "./testkit": "./testkit/index.js",
     "./server": "./src/server/index.js",
     "./protocol": "./src/shared/protocol.js",
-    "./auth": "./src/client/auth.js"
+    "./auth": "./src/client/auth.js",
+    "./diag": "./src/shared/diag.js"
   },
   "files": [
-    "src",
-    "testkit",
+    "diag",
     "examples",
-    "id"
+    "id",
+    "src",
+    "testkit"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
