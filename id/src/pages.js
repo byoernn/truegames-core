@@ -165,6 +165,8 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
       if (err) {
         const d = err.dataset;
         err.textContent = e.name === 'NotAllowedError' || e.name === 'AbortError' ? d.cancel : e.name === 'InvalidStateError' ? d.exists : e.server ? d.server.replace('{code}', e.message) : d.server.replace('{code}', e.name || 'error');
+        // Technische Angabe für die Fehlersuche (Fehlername des Browsers, ohne persönliche Daten)
+        if (!e.server && e.name) err.textContent += ' [' + e.name + (e.message ? ': ' + String(e.message).slice(0, 120) : '') + ']';
         err.hidden = false;
       }
     }

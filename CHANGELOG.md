@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.5.2 – 22.12.2026
+
+- Client: `auth.login()` erkennt die Android-WebView (`; wv)` oder Marke `TrueGames/` im User-Agent) und setzt dann `app=1`. truegames-id springt dann per App-Link zurück in die TrueGames-App. Vorher landete das Spiel nach der Anmeldung im Browser-Tab, und die Anmeldung galt dort statt in der App. Neu exportiert: `inAppWebView()`.
+- `truegames-id`: Passkey-Fehler zeigen zusätzlich den Fehlernamen des Browsers (für die Fehlersuche).
+
 ## 0.5.1 – 22.12.2026
 
 - `truegames-id`: `/app/callback` ist eine Seite mit dem Knopf „Zurück zur App“. Er verlinkt auf denselben App-Link, denn Chrome übergibt ihn aus dem Custom Tab zuverlässig erst nach einem Tipp (Hinweis der App-Session). Zweiter Knopf: im Browser weiterspielen. `code` und `state` müssen aus `[A-Za-z0-9._~-]` bestehen.

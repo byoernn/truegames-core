@@ -6,6 +6,15 @@ const TOKEN_KEY = 'truegames.session.v1';
 const FLOW_KEY = 'truegames.login.v1';
 const REFRESH_MS = 24 * 3600 * 1000;
 
+/**
+ * Läuft das Spiel in einer Android-WebView, z. B. im Player der TrueGames-App?
+ * Dann muss truegames-id über den App-Link /app/callback zurückspringen (Weg A), nicht ins Spiel im Browser-Tab.
+ * Erkennung: Marke „TrueGames/“ im User-Agent (falls die App sie setzt) oder „; wv)“ der Android-WebView.
+ */
+export function inAppWebView(ua = globalThis.navigator?.userAgent || '') {
+  return /\bTrueGames\//.test(ua) || /; wv\)/.test(ua);
+}
+
 export function createAuth({
   base = globalThis.location?.origin,
   storage = globalThis.localStorage,
@@ -49,8 +58,8 @@ export function createAuth({
     /** { pid, name } oder null. name: Benutzername aus truegames-id oder null. */
     user() { const v = read(); return v && v.exp > Date.now() ? { pid: v.pid, name: v.name ?? null } : null; },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    /** Zur Anmeldeseite von truegames-id. back: Hash-Route nach der Anmeldung. app: TrueGames-App (Custom Tab). */
-    async login({ back = '#/', app = false } = {}) {
+    /** Zur Anmeldeseite von truegames-id. back: Hash-Route nach der Anmeldung. app: TrueGames-App (Custom Tab, Rücksprung per App-Link); Standard: erkannt. */
+    async login({ back = '#/', app = inAppWebView() } = {}) {
       const c = await api.config();
       if (!c.enabled) throw new Error('auth_disabled');
       const state = randomId(24);
