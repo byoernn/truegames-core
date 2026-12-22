@@ -196,7 +196,7 @@ Google und Microsoft sperren die Anmeldung in eingebetteten WebViews. Der Player
 4. Die TrueGames-App fängt den Link ab und schließt den Tab. Sie lädt im Player `https://<spiel-host>/#/anmeldung?code=…&state=…`, nur auf der Origin des Eintrags.
 5. Das Spiel löst den Code mit PKCE ein, wie in 6.1 ab Schritt 7.
 
-Dafür liefert `truegames-id` die Datei `/.well-known/assetlinks.json` aus. Sie nennt die Paketnamen `io.github.byoernn.truegames` und `io.github.byoernn.truegames.github` mit den Zertifikats-Fingerprints (Play-Signatur und GitHub-Version) und die Berechtigungen `delegate_permission/common.handle_all_urls` und `delegate_permission/common.get_login_creds`. Wenn `/app/callback` ohne App im Browser öffnet, zeigt die Seite einen Link zurück ins Spiel.
+Dafür liefert `truegames-id` die Datei `/.well-known/assetlinks.json` aus. Sie nennt die Paketnamen `io.github.byoernn.truegames` und `io.github.byoernn.truegames.github` mit ihren SHA-256-Zertifikats-Fingerprints. Für `io.github.byoernn.truegames.github` gilt `71CB84C975813B73FA1BAA4DBB839E42CB5CB4220B128EEA2C15D241134643FB`. Den Fingerprint für `io.github.byoernn.truegames` liefert Play App Signing, sobald die App in der Play Console liegt. Debug- und Beta-Builds stehen nicht in der Datei. Die Datei nennt außerdem die Berechtigungen `delegate_permission/common.handle_all_urls` und `delegate_permission/common.get_login_creds`. Wenn `/app/callback` ohne App im Browser öffnet, zeigt die Seite einen Link zurück ins Spiel.
 
 **Weg B: Passkey in der WebView (Ergänzung)**
 
