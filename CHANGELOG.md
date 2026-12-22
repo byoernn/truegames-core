@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.5 – 22.12.2026
+
+- `truegames-id`: `/id.js` und `/id.css` tragen eine Kennung aus ihrem Inhalt (`?v=…`). Neue Versionen kommen sofort an; vorher hielt der Browser die alten bis zu einer Stunde.
+
 ## 0.5.4 – 22.12.2026
 
 - `truegames-id`, Anmeldeseite mit Sitzung: Wege, die das angemeldete Konto schon nutzt, stehen nicht noch einmal da (z. B. GitHub; „Mit Passkey anmelden“, wenn das Konto einen Passkey hat). Überschrift „Oder mit einem anderen Konto anmelden“.

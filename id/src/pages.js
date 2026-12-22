@@ -8,9 +8,9 @@ export const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img
 export function page(lang, title, body, { script = false } = {}) {
   return `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="same-origin"><title>${esc(title)}</title><link rel="stylesheet" href="/id.css"></head>
+<meta name="referrer" content="same-origin"><title>${esc(title)}</title><link rel="stylesheet" href="/id.css?v=${assetV()}"></head>
 <body><main>${body}
-<footer><a href="/datenschutz">${esc(tr(lang, 'privacy'))}</a></footer></main>${script ? '<script type="module" src="/id.js"></script>' : ''}</body></html>`;
+<footer><a href="/datenschutz">${esc(tr(lang, 'privacy'))}</a></footer></main>${script ? `<script type="module" src="/id.js?v=${assetV()}"></script>` : ''}</body></html>`;
 }
 
 export function loginPage(lang, { providers, flow, error, current = null }) {
@@ -181,3 +181,12 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
 for (const form of document.querySelectorAll('form[data-confirm]')) {
   form.addEventListener('submit', (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
 }`;
+
+// Kennung für /id.js und /id.css aus dem Inhalt: Neue Versionen umgehen den Browser-Cache (max-age 1 h).
+let _v = null;
+function assetV() {
+  if (_v) return _v;
+  let h = 2166136261;
+  for (const ch of ID_JS + ID_CSS) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return (_v = h.toString(36));
+}
