@@ -1,0 +1,57 @@
+name: Release
+
+# Einheitliches Schema aller TrueGames-Repos (truegames-core/docs/versionen.md):
+# Enthält version.txt eine Version ohne Tag, legt diese Action Tag vX.Y.Z und GitHub-Release an.
+# Release = neue Version in version.txt plus Abschnitt "## X.Y.Z" in CHANGELOG.md, Push auf main.
+# Vor dem Release läuft "npm run release:check", falls das Repo dieses Skript hat.
+
+on:
+  push:
+    branches: [main]
+    paths: [version.txt, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version bestimmen
+        id: v
+        run: |
+          v="$(tr -d '[:space:]' < version.txt)"
+          echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::version.txt muss die Form 1.2.3 haben"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+            echo "v$v ist schon veröffentlicht – nichts zu tun."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.skip != 'true' && hashFiles('package.json') != ''
+        with:
+          node-version: 22
+
+      - name: Prüfen
+        if: steps.v.outputs.skip != 'true' && hashFiles('package.json') != ''
+        run: npm run release:check --if-present
+
+      - name: Release veröffentlichen
+        if: steps.v.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          name="${GITHUB_REPOSITORY#*/}"
+          awk -v v="$v" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / {f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md hat keinen Abschnitt '## $v'"; exit 1; }
+          gh release create "v$v" --target "$GITHUB_SHA" --title "$name $v" --notes-file notes.md --latest

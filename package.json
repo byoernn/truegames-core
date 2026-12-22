@@ -11,7 +11,16 @@
     "./names": "./src/shared/names.js",
     "./testkit": "./testkit/index.js"
   },
-  "files": ["src", "testkit", "examples"],
-  "scripts": { "test": "node --test test/*.test.js" },
-  "engines": { "node": ">=20" }
+  "files": [
+    "src",
+    "testkit",
+    "examples"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "release:check": "node tools/check-version.mjs && npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

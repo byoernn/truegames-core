@@ -14,6 +14,7 @@ Diese Regeln legen fest, wie TrueGames-Repos ihre Dokumentation aufbauen und sch
 | `docs/schreibregeln.md` | Diese Regeln, oder ein Verweis auf `truegames-core/docs/schreibregeln.md` | ja |
 | `docs/spiel.md` | Bei Spielen: Regeln, Bildschirme, Bedienung, KI, Inhalte | bei Spielen |
 | `docs/betrieb.md` | Deploy, Geheimnisse, Überwachung, Notfälle | sobald es einen Server gibt |
+| `version.txt`, `CHANGELOG.md` | Version und Änderungen; Tag und Release legt die Action an, siehe [versionen.md](versionen.md) |
 
 Ein kleines Repo darf alle arc42-Kapitel in `docs/architektur.md` zusammenfassen. Ein leeres Kapitel bleibt als Überschrift mit dem Satz „Noch nicht relevant.“ stehen. So sieht man, dass niemand es vergessen hat.
 
