@@ -29,7 +29,8 @@ ${current ? `<form method="post" action="/login/continue" class="stack"><input t
   ${btns}
   <p class="muted">${esc(tr(lang, 'or'))}</p>
   <button class="btn" type="button" data-passkey="register">${esc(tr(lang, 'passkeyNew'))}</button>
-  <p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>
+  <p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}" data-noplatform="${esc(tr(lang, 'passkeyNoPlatform'))}" data-nowebauthn="${esc(tr(lang, 'passkeyNoWebAuthn'))}">${esc(tr(lang, 'passkeyFail'))}</p>
+<p class="muted" id="pk-hint" hidden>${esc(tr(lang, 'passkeyHintAndroid'))}</p>
 </div>
 <p class="muted">${esc(tr(lang, 'privacyShort'))}</p>`, { script: true });
 }
@@ -55,7 +56,8 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}${ok ? `<p clas
 <h2>${esc(tr(lang, 'passkeys'))}</h2><ul>${keys}</ul>
 <h2>${esc(tr(lang, 'addLogin'))}</h2>
 <div class="row" data-flow="${esc(flow)}" id="flow">${add}<button class="btn small" type="button" data-passkey="add">${esc(tr(lang, 'passkeyAdd'))}</button></div>
-<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyAddCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>
+<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyAddCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}" data-noplatform="${esc(tr(lang, 'passkeyNoPlatform'))}" data-nowebauthn="${esc(tr(lang, 'passkeyNoWebAuthn'))}">${esc(tr(lang, 'passkeyFail'))}</p>
+<p class="muted" id="pk-hint" hidden>${esc(tr(lang, 'passkeyHintAndroid'))}</p>
 ${total < 2 ? `<p class="warn">${esc(tr(lang, 'lastWarn'))}</p>` : ''}
 ${securitySection(lang, summary, form, d)}
 ${fresh ? '' : `<p class="muted">${esc(tr(lang, 'confirmHint'))}</p>`}
@@ -83,7 +85,8 @@ function securitySection(lang, summary, form, d) {
 function factorBlock(lang, { passkeys, codes, mode, csrf = '', action, error }) {
   return `${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 ${passkeys ? `<div class="stack" id="flow" data-flow=""><button class="btn primary" type="button" data-passkey="${mode}">${esc(tr(lang, 'passkeyUse'))}</button></div>
-<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel2'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>` : ''}
+<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel2'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}" data-noplatform="${esc(tr(lang, 'passkeyNoPlatform'))}" data-nowebauthn="${esc(tr(lang, 'passkeyNoWebAuthn'))}">${esc(tr(lang, 'passkeyFail'))}</p>
+<p class="muted" id="pk-hint" hidden>${esc(tr(lang, 'passkeyHintAndroid'))}</p>` : ''}
 ${codes ? `<form method="post" action="${action}" class="stack">${csrf ? `<input type="hidden" name="csrf" value="${esc(csrf)}">` : ''}
 <label>${esc(tr(lang, 'codeLabel'))}<input name="code" class="plain" inputmode="text" autocomplete="one-time-code" maxlength="12" required></label>
 <button class="btn ${passkeys ? '' : 'primary'}" type="submit">${esc(tr(lang, 'codeGo2'))}</button></form>` : ''}`;
@@ -238,22 +241,33 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
       location.href = done.redirect;
     } catch (e) {
       if (e.quiet) return;
+      const P = window.PublicKeyCredential;
+      const uvpaa = P && P.isUserVerifyingPlatformAuthenticatorAvailable ? await P.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => 'err') : 'none';
       if (err) {
         const d = err.dataset;
-        err.textContent = e.name === 'NotAllowedError' || e.name === 'AbortError' ? d.cancel : e.name === 'InvalidStateError' ? d.exists : e.server ? d.server.replace('{code}', e.message) : d.server.replace('{code}', e.name || 'error');
+        const android = /Android/i.test(navigator.userAgent);
+        // Ohne Passkey-Unterstützung im Browser: verständliche Erklärung statt „Abgebrochen“
+        if (!P) err.textContent = d.nowebauthn;
+        else if (e.name === 'NotAllowedError' && uvpaa === false && android) err.textContent = d.noplatform;
+        else err.textContent = e.name === 'NotAllowedError' || e.name === 'AbortError' ? d.cancel : e.name === 'InvalidStateError' ? d.exists : e.server ? d.server.replace('{code}', e.message) : d.server.replace('{code}', e.name || 'error');
         // Technische Angabe für die Fehlersuche (Fehlername des Browsers, ohne persönliche Daten)
         if (!e.server && e.name) err.textContent += ' [' + e.name + (e.message ? ': ' + String(e.message).slice(0, 120) : '') + ']';
       }
       // Fehlerbericht für die Fehlersuche: nur technische Angaben, kein Konto, kein Schlüssel
       try {
-        const P = window.PublicKeyCredential;
-        const uvpaa = P && P.isUserVerifyingPlatformAuthenticatorAvailable ? await P.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => 'err') : 'none';
         const caps = P && P.getClientCapabilities ? await P.getClientCapabilities().catch(() => null) : null;
         fetch('/passkey/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode, name: e.name || '', message: String(e.message || '').slice(0, 200), server: !!e.server, uvpaa, caps, ua: navigator.userAgent.slice(0, 200) }) }).catch(() => {});
       } catch { /* egal */ }
       if (err) err.hidden = false;
     }
   });
+}
+// Hinweis vorab: Android-Browser ohne Passkeys (z. B. manche Chromium-Ableger)
+const hint = document.getElementById('pk-hint');
+if (hint && /Android/i.test(navigator.userAgent)) {
+  const P = window.PublicKeyCredential;
+  (P && P.isUserVerifyingPlatformAuthenticatorAvailable ? P.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => true) : Promise.resolve(false))
+    .then((ok) => { if (!ok) hint.hidden = false; });
 }
 const totpOpen = document.getElementById('totp-open');
 if (totpOpen && /Android/i.test(navigator.userAgent) && totpOpen.dataset.intent) totpOpen.href = totpOpen.dataset.intent;

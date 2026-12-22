@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.2 – 22.12.2026
+
+- `truegames-id`: Verständliche Meldung, wenn ein Browser keine Passkeys anbietet. Auf Android meldet die Seite vorab einen Hinweis, wenn der Browser keinen Plattform-Authenticator hat (z. B. Ecosia). Scheitert ein Passkey dort, erklärt sie den Grund und nennt Chrome, GitHub und die Authenticator-App als Ausweg.
+
 ## 0.7.1 – 22.12.2026
 
 - `truegames-id`, Authenticator-App einrichten: Auf Touch-Geräten steht der Knopf „In der Authenticator-App öffnen“ vor dem QR-Code, am Computer der QR-Code zuerst. Auf Android öffnet der Knopf einen `intent://`-Link mit Ersatzseite `/hilfe/authenticator`, falls keine App den Link annimmt.
