@@ -99,6 +99,14 @@ export function githubSetupDone(lang, code) {
 <p class="code">${esc(code)}</p>`);
 }
 
+/** Rücksprung in die App: Chrome übergibt einen App-Link aus dem Custom Tab zuverlässig erst nach einem Tipp. */
+export function appCallbackPage(lang, { appHref, webHref }) {
+  return page(lang, tr(lang, 'title'), `<h1>${esc(tr(lang, 'appDone'))}</h1>
+<p>${esc(tr(lang, 'appHint'))}</p>
+<div class="stack"><a class="btn primary" href="${esc(appHref)}">${esc(tr(lang, 'appOpen'))}</a>
+<a class="btn" href="${esc(webHref)}">${esc(tr(lang, 'appBack'))}</a></div>`);
+}
+
 export function messagePage(lang, title, text, link) {
   return page(lang, title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>${link ? `<a class="btn primary" href="${esc(link.href)}">${esc(link.label)}</a>` : ''}`);
 }

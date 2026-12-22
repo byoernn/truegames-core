@@ -5,12 +5,12 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { sign, verify, hmacB64, randomId, pkceChallenge, b64url, utf8, fromB64url, fromUtf8, safeEqual } from '../../src/shared/crypto.js';
 import { enabledProviders, authorizeUrl, fetchSubject } from './providers.js';
 import { verifyRegistration, verifyAssertion } from './webauthn.js';
-import { loginPage, accountPage, codePage, messagePage, githubSetupPage, githubSetupDone, CSP, ID_CSS, ID_JS } from './pages.js';
+import { loginPage, accountPage, codePage, messagePage, appCallbackPage, githubSetupPage, githubSetupDone, CSP, ID_CSS, ID_JS } from './pages.js';
 import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.5.0';
+export const ID_VERSION = '0.5.1';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -308,8 +308,13 @@ async function routeAppCallback(req, env, c, lang) {
   const url = new URL(req.url);
   const client = url.searchParams.get('client');
   if (!c.clients[client]) return html(messagePage(lang, tr(lang, 'title'), tr(lang, 'error', { code: 'unknown_client' })), 400);
-  const q = `code=${encodeURIComponent(url.searchParams.get('code') || '')}&state=${encodeURIComponent(url.searchParams.get('state') || '')}`;
-  return html(messagePage(lang, tr(lang, 'title'), tr(lang, 'appHint'), { href: `${c.clients[client]}/#/anmeldung?${q}`, label: tr(lang, 'appBack') }));
+  const code = url.searchParams.get('code') || '';
+  const state = url.searchParams.get('state') || '';
+  const safe = /^[A-Za-z0-9._~-]{1,512}$/;
+  if (!safe.test(code) || !safe.test(state)) return html(messagePage(lang, tr(lang, 'title'), tr(lang, 'error', { code: 'bad_request' })), 400);
+  const q = `code=${code}&state=${state}`;
+  // Knopf 1 verlinkt auf genau diese URL: ein Tipp übergibt den App-Link an die TrueGames-App.
+  return html(appCallbackPage(lang, { appHref: `${url.origin}/app/callback?client=${encodeURIComponent(client)}&${q}`, webHref: `${c.clients[client]}/#/anmeldung?${q}` }));
 }
 
 function assetLinks(env) {

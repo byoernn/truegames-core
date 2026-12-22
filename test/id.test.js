@@ -109,6 +109,15 @@ test('Konfiguration und assetlinks', async () => {
   assert.match(lp.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });
 
+test('App-Rücksprung: Seite mit Knopf auf denselben App-Link und Rückfall im Browser', async () => {
+  const r = await mf.dispatchFetch(`${ID}/app/callback?client=zahlenraten&code=abc_DEF-1&state=xyz.9~`);
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.ok(html.includes(`href="${ID}/app/callback?client=zahlenraten&amp;code=abc_DEF-1&amp;state=xyz.9~"`));
+  assert.ok(html.includes('href="https://game.test/#/anmeldung?code=abc_DEF-1&amp;state=xyz.9~"'));
+  assert.equal((await mf.dispatchFetch(`${ID}/app/callback?client=zahlenraten&code=a%20b&state=x`)).status, 400);
+});
+
 test('Einrichtung GitHub: Manifest-Formular, Code-Seite', async () => {
   const r = await mf.dispatchFetch(`${ID}/setup/github`);
   const html = await r.text();

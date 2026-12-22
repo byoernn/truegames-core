@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.1 – 22.12.2026
+
+- `truegames-id`: `/app/callback` ist eine Seite mit dem Knopf „Zurück zur App“. Er verlinkt auf denselben App-Link, denn Chrome übergibt ihn aus dem Custom Tab zuverlässig erst nach einem Tipp (Hinweis der App-Session). Zweiter Knopf: im Browser weiterspielen. `code` und `state` müssen aus `[A-Za-z0-9._~-]` bestehen.
+
 ## 0.5.0 – 22.12.2026
 
 - Benutzername (Entscheidung des Inhabers, E19): `truegames-id` speichert optional einen selbst gewählten Namen (Kontoseite, 1 bis 16 Zeichen, Namensfilter des Kerns). `IdService` liefert ihn als `name`.
