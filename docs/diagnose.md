@@ -262,9 +262,13 @@ Was die Session der App aus diesem Entwurf braucht:
 
 ## 10. Datenschutz
 
-Text für die Info-Seite jedes Spiels und für die App (Deutsch, Englisch folgt):
+Text für die Info-Seite jedes Spiels und für die App. Deutsch:
 
 > Diagnose (freiwillig, standardmäßig aus): Wenn du sie einschaltest, speichert das Spiel technische Einträge in diesem Browser, zum Beispiel Fehlermeldungen und Ladezeiten. Solange sie läuft, sendet es diese Einträge an den Diagnosedienst von TrueGames bei Cloudflare. Gespeichert sind nur eine zufällige Lauf-ID, die Version, der Browsertyp und die technischen Einträge. Keine IP-Adresse, keine Namen, keine Partie-Codes, keine Eingaben. Cloudflare löscht die Einträge nach höchstens 7 Tagen. „Beenden“ schaltet die Diagnose aus und löscht die Einträge in diesem Browser.
+
+Englisch (so in Käsekästchen 0.8.0):
+
+> Diagnostics (optional, off by default): When you turn them on, the game stores technical entries in this browser, for example error messages and load times. While they run, it sends these entries to the TrueGames diagnostics service at Cloudflare. Only a random run ID, the version, the browser type and the technical entries are stored. No IP address, no names, no game codes, no input. Cloudflare deletes the entries after 7 days at most. “Stop” turns diagnostics off and deletes the entries in this browser.
 
 ## 11. Umsetzung in Schritten
 
