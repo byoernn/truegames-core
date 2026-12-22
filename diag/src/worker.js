@@ -7,7 +7,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { normalize, DIAG_LIMITS } from '../../src/shared/diag.js';
 import { hmacB64 } from '../../src/shared/crypto.js';
 
-export const DIAG_VERSION = '0.6.0';
+export const DIAG_VERSION = '0.6.1';
 const PER_IP_HOUR = 60;
 const PER_RUN_DAY = 2000;
 

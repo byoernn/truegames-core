@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.6.1 – 22.12.2026
+
+- Neuer Export `handleDiag(request, env, { service, salt? })` aus `truegames-core/server`: Diagnose-Route für Worker ohne Online-Teil (ohne GameRoom und Gate). `createGameWorker` prüft die Route jetzt vor dem Gate.
+- `truegames-diag`: `SERVICES` um `bildpuzzelei`, `deswuerfelswege`, `seelenriss` und `gewaechshaus-7` erweitert.
+- docs/diagnose.md: `handleDiag`, App-Abschnittszeilen als `app.section`.
+
 ## 0.6.0 – 22.12.2026
 
 Diagnose (docs/diagnose.md, Schritte D1 bis D3):

@@ -13,7 +13,7 @@ invocation_logs = false
 
 [vars]
 # Erlaubte service.name außer truegames-app (Spiel-IDs, durch Komma getrennt)
-SERVICES = "kaesekaestchen"
+SERVICES = "kaesekaestchen,bildpuzzelei,deswuerfelswege,seelenriss,gewaechshaus-7"
 
 [[durable_objects.bindings]]
 name = "LIMITER"

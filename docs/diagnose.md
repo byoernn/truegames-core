@@ -183,6 +183,7 @@ Bei ausgeschalteter Diagnose tun `log()` und `metric()` nichts. Sie kosten fast 
 - Sie setzt `service.name` selbst auf die Spiel-ID. Ein Client kann sich so nicht als anderes Spiel ausgeben.
 - Sie leitet per Service Binding `DIAG` an `truegames-diag` weiter (RPC `DiagService.ingest(payload, { source })`).
 - Ohne Binding antwortet sie mit `404 diag_disabled`. Das Spiel zeigt dann nur den Datei-Export an.
+- Spiele ohne Online-Teil (ohne GameRoom und Gate) nutzen `handleDiag(request, env, { service })` aus `truegames-core/server` in ihrem eigenen Worker. Vertrag und Prüfung sind dieselben.
 
 ### 6.2 Mini-Collector `truegames-diag`
 
@@ -250,7 +251,7 @@ Was die Session der App aus diesem Entwurf braucht:
 | Größe | höchstens 64 KB und 200 LogRecords pro Anfrage. Die App teilt größere Protokolle in mehrere Anfragen mit derselben Lauf-ID |
 | Aufbewahrung | höchstens 7 Tage (Workers Logs) |
 | Referenz | die Lauf-ID `truegames.run` (10 Zeichen). Die App erzeugt sie selbst und zeigt sie nach dem Senden an |
-| Abbildung | eine Zeile des App-Protokolls = ein LogRecord. Severity aus dem Tag: `js-error` = ERROR, `absturz` = FATAL, `netz` und `http` = WARN, sonst INFO. Attribute `truegames.tag`, `event.name` (`app.<tag>`), `truegames.entry_id` (Bibliotheks-ID des Spiels) |
+| Abbildung | eine Zeile des App-Protokolls = ein LogRecord. Severity aus dem Tag: `js-error` = ERROR, `absturz` = FATAL, `netz` und `http` = WARN, sonst INFO. Attribute `truegames.tag`, `event.name` (`app.<tag>`, Abschnittszeilen `[----]` ab App 0.5.1 als `app.section`), `truegames.entry_id` (Bibliotheks-ID des Spiels) |
 | Schwärzung | Kapitel 4, vor allem: `[probe]` entfernen, Query und Fragment aller URLs entfernen |
 | Versand | nur von Hand: Knopf „An Diagnose senden“ mit Vorschau. Lokal bleibt alles wie bisher |
 

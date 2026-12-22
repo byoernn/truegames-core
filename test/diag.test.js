@@ -112,9 +112,14 @@ before(async () => {
         serviceBindings: { DIAG: { name: 'diag', entrypoint: 'DiagService' } },
       },
       {
+        ...common, name: 'static', scriptPath: new URL('./fixtures/static-worker.js', import.meta.url).pathname, routes: ['static.test/*'],
+        bindings: { TG_SALT: 't'.repeat(32) },
+        serviceBindings: { DIAG: { name: 'diag', entrypoint: 'DiagService' } },
+      },
+      {
         ...common, name: 'diag', scriptPath: new URL('./fixtures/diag-worker.js', import.meta.url).pathname, routes: ['diag.test/*'],
         durableObjects: { LIMITER: { className: 'Limiter', useSQLite: true } },
-        bindings: { SERVICES: 'zahlenraten,kaesekaestchen', DIAG_SALT: 'd'.repeat(32) },
+        bindings: { SERVICES: 'zahlenraten,kaesekaestchen,bildpuzzelei', DIAG_SALT: 'd'.repeat(32) },
       },
     ],
   });
@@ -151,4 +156,13 @@ mfTest('Spiel-Route /api/v1/diag: erzwingt service.name, leitet weiter', async (
   await new Promise((res) => setTimeout(res, 300));
   assert.ok(lines.some((l) => l.includes(run) && l.includes('"service":"zahlenraten"')));
   assert.equal((await post(`${base}/api/v1/diag`, 'x'.repeat(70 * 1024))).status, 413);
+});
+
+mfTest('handleDiag: Worker ohne GameRoom und Gate', async () => {
+  const run = newRun();
+  const req = makeRequest({ 'service.name': 'kaesekaestchen', 'service.version': '1.0.0', 'truegames.run': run }, [makeRecord('INFO', 'page.load', 'ok')]);
+  const r = await post('http://static.test/api/v1/diag', req);
+  assert.equal(r.status, 200);
+  await new Promise((res) => setTimeout(res, 300));
+  assert.ok(lines.some((l) => l.includes(run) && l.includes('"service":"bildpuzzelei"')));
 });

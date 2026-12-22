@@ -47,6 +47,7 @@ async function api(request, env, url, plugin, salt, client) {
   if (parts[0] !== 'v1') return json({ error: 'not_found' }, 404);
   parts[0] = 'api';
   if (parts[1] === 'health' && parts.length === 2) return json({ ok: true, core: CORE_VERSION, plugin: plugin.version });
+  if (parts[1] === 'diag' && parts.length === 2) return handleDiag(request, env, { service: plugin.id, salt });
   const gate = env.GATE.get(env.GATE.idFromName('gate'));
   if (parts[1] === 'auth') return auth(request, env, parts.slice(2), gate, salt, client);
   if (parts[1] === 'me' && parts[2] === 'games' && parts.length === 3) {
@@ -54,7 +55,6 @@ async function api(request, env, url, plugin, salt, client) {
     if (!s) return json({ error: 'login_required' }, 401);
     return json({ games: await gate.list(s.pid) });
   }
-  if (parts[1] === 'diag' && parts.length === 2) return diagRoute(request, env, plugin, salt);
   if (parts[1] !== 'games') return json({ error: 'not_found' }, 404);
 
   if (parts.length === 2 && request.method === 'POST') {
@@ -169,8 +169,14 @@ function json(data, status = 200) {
 
 const DIAG_LIMIT = 64 * 1024;
 
-// Diagnose (docs/diagnose.md 6.1): Das Spiel erzwingt service.name = Spiel-ID und leitet an truegames-diag weiter.
-async function diagRoute(request, env, plugin, salt) {
+/**
+ * Diagnose-Route POST /api/v1/diag (docs/diagnose.md 6.1), auch für Worker ohne Online-Teil (ohne GameRoom und Gate).
+ * Erzwingt service.name = service und leitet per Service Binding DIAG an truegames-diag weiter.
+ * @param {Request} request
+ * @param {object} env  braucht DIAG; TG_SALT (geheim) für den Hash der IP-Adresse
+ * @param {{ service: string, salt?: string }} opts
+ */
+export async function handleDiag(request, env, { service, salt = env.TG_SALT || 'truegames' }) {
   if (!env.DIAG) return json({ error: 'diag_disabled' }, 404);
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -180,6 +186,6 @@ async function diagRoute(request, env, plugin, salt) {
   if (text.length > DIAG_LIMIT) return json({ error: 'too_large' }, 413);
   let payload;
   try { payload = JSON.parse(text); } catch { return json({ error: 'invalid' }, 400); }
-  const r = await env.DIAG.ingest(payload, { service: plugin.id, ipKey: await who(request, salt) });
+  const r = await env.DIAG.ingest(payload, { service, ipKey: await who(request, salt) });
   return json(r.body, r.status);
 }
