@@ -34,7 +34,7 @@ ${current ? `<form method="post" action="/login/continue" class="stack"><input t
 <p class="muted">${esc(tr(lang, 'privacyShort'))}</p>`, { script: true });
 }
 
-export function accountPage(lang, { summary, providers, flow, csrf, error, ok }) {
+export function accountPage(lang, { summary, providers, flow, csrf, error, ok, fresh = true }) {
   // Datum nach Doku-Standard: TT.MM.JJJJ (Deutsch), sonst JJJJ-MM-TT
   const d = (ms) => { const [y, m, dd] = new Date(ms).toISOString().slice(0, 10).split('-'); return lang === 'de' ? `${dd}.${m}.${y}` : `${y}-${m}-${dd}`; };
   const total = summary.logins.length + summary.passkeys.length;
@@ -57,11 +57,72 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}${ok ? `<p clas
 <div class="row" data-flow="${esc(flow)}" id="flow">${add}<button class="btn small" type="button" data-passkey="add">${esc(tr(lang, 'passkeyAdd'))}</button></div>
 <p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyAddCancel'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>
 ${total < 2 ? `<p class="warn">${esc(tr(lang, 'lastWarn'))}</p>` : ''}
+${securitySection(lang, summary, form, d)}
+${fresh ? '' : `<p class="muted">${esc(tr(lang, 'confirmHint'))}</p>`}
 <div class="stack">
 ${form('/konto/logout', tr(lang, 'logout'), '', 'btn')}
 ${form('/konto/logout-all', tr(lang, 'logoutAll'), '', 'btn')}
 <form method="post" action="/konto/delete" data-confirm="${esc(tr(lang, 'deleteConfirm'))}"><input type="hidden" name="csrf" value="${esc(csrf)}"><button class="btn danger" type="submit">${esc(tr(lang, 'delete'))}</button></form>
 </div>`, { script: true });
+}
+
+function securitySection(lang, summary, form, d) {
+  const sec = summary.security;
+  const factor = summary.passkeys.length > 0 || sec.totp;
+  const totp = sec.totp
+    ? `<li>${esc(tr(lang, 'totpOn', { date: d(sec.totpAdded) }))} ${form('/konto/totp-remove', tr(lang, 'remove'))}</li>`
+    : `<li>${esc(tr(lang, 'totpOff'))} ${form('/konto/totp-start', tr(lang, 'totpSetup'))}</li>`;
+  const req = factor
+    ? `<li>${esc(tr(lang, sec.require2 ? 'require2On' : 'require2Off'))} ${form('/konto/require2', tr(lang, sec.require2 ? 'turnOff' : 'turnOn'), `<input type="hidden" name="on" value="${sec.require2 ? '0' : '1'}">`)}</li>`
+    : `<li class="muted">${esc(tr(lang, 'require2Need'))}</li>`;
+  const rec = factor ? `<li>${esc(tr(lang, 'recoveryLeft', { n: sec.recoveryLeft }))} ${form('/konto/recovery-new', tr(lang, 'recoveryNew'))}</li>` : '';
+  return `<h2>${esc(tr(lang, 'security'))}</h2><p class="muted">${esc(tr(lang, 'securityHint'))}</p><ul>${req}${totp}${rec}</ul>`;
+}
+
+/** Felder für Code-Eingabe und Passkey-Knopf (zweiter Schritt und Bestätigung). */
+function factorBlock(lang, { passkeys, codes, mode, csrf = '', action, error }) {
+  return `${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+${passkeys ? `<div class="stack" id="flow" data-flow=""><button class="btn primary" type="button" data-passkey="${mode}">${esc(tr(lang, 'passkeyUse'))}</button></div>
+<p class="error" role="alert" id="pk-error" hidden data-cancel="${esc(tr(lang, 'passkeyCancel2'))}" data-exists="${esc(tr(lang, 'passkeyExists'))}" data-server="${esc(tr(lang, 'passkeyServer'))}">${esc(tr(lang, 'passkeyFail'))}</p>` : ''}
+${codes ? `<form method="post" action="${action}" class="stack">${csrf ? `<input type="hidden" name="csrf" value="${esc(csrf)}">` : ''}
+<label>${esc(tr(lang, 'codeLabel'))}<input name="code" class="plain" inputmode="text" autocomplete="one-time-code" maxlength="12" required></label>
+<button class="btn ${passkeys ? '' : 'primary'}" type="submit">${esc(tr(lang, 'codeGo2'))}</button></form>` : ''}`;
+}
+
+export function secondPage(lang, { passkeys, codes, error }) {
+  return page(lang, tr(lang, 'secondTitle'), `<h1>${esc(tr(lang, 'secondTitle'))}</h1><p>${esc(tr(lang, 'secondIntro'))}</p>
+${factorBlock(lang, { passkeys, codes, mode: 'second', action: '/login/zweiter-schritt', error })}`, { script: true });
+}
+
+export function confirmPage(lang, { csrf, passkeys, codes, providers, flow, error }) {
+  const relogin = providers.length
+    ? `<p>${esc(tr(lang, 'confirmRelogin'))}</p><div class="stack">${providers.map((p) => `<a class="btn primary" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'with', { name: p.label }))}</a>`).join('')}</div>`
+    : '';
+  return page(lang, tr(lang, 'confirmTitle'), `<h1>${esc(tr(lang, 'confirmTitle'))}</h1><p>${esc(tr(lang, 'confirmIntro'))}</p>
+${factorBlock(lang, { passkeys, codes, mode: 'confirm', csrf, action: '/konto/bestaetigen', error })}${relogin}
+<a class="btn" href="/konto">${esc(tr(lang, 'backAccount'))}</a>`, { script: true });
+}
+
+export function totpSetupPage(lang, { csrf, token, secret, uri, qr, error }) {
+  const grouped = secret.match(/.{1,4}/g).join(' ');
+  return page(lang, tr(lang, 'totpTitle'), `<h1>${esc(tr(lang, 'totpTitle'))}</h1>
+<p>${esc(tr(lang, 'totpIntro'))}</p>
+<div class="qrbox">${qr}</div>
+<p><a class="btn" href="${esc(uri)}">${esc(tr(lang, 'totpOpen'))}</a></p>
+<p class="muted">${esc(tr(lang, 'totpManual'))}</p><p class="code">${esc(grouped)}</p>
+${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+<form method="post" action="/konto/totp-confirm" class="stack"><input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="token" value="${esc(token)}">
+<label>${esc(tr(lang, 'totpCode'))}<input name="code" class="plain" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+<button class="btn primary" type="submit">${esc(tr(lang, 'totpActivate'))}</button></form>
+<a class="btn" href="/konto">${esc(tr(lang, 'backAccount'))}</a>`);
+}
+
+export function recoveryPage(lang, codes) {
+  return page(lang, tr(lang, 'recoveryTitle'), `<h1>${esc(tr(lang, 'recoveryTitle'))}</h1>
+<p>${esc(tr(lang, 'recoveryIntro'))}</p>
+<ul class="codes">${codes.map((x) => `<li class="code">${esc(x)}</li>`).join('')}</ul>
+<p class="warn">${esc(tr(lang, 'recoveryWarn'))}</p>
+<a class="btn primary" href="/konto?ok=saved">${esc(tr(lang, 'recoveryDone'))}</a>`);
 }
 
 export function codePage(lang, { loggedIn, flow, csrf, message, done }) {
@@ -130,7 +191,7 @@ main{max-width:30rem;margin:0 auto;padding:24px 16px}h1{font-size:1.6rem;margin:
 .btn.small{display:inline-block;padding:4px 10px;font-size:.9rem}.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--bg)}.btn.danger{border-color:var(--danger);color:var(--danger)}
 .muted{color:var(--muted)}.error{color:var(--danger)}.warn{color:var(--danger);font-weight:600}ul{padding-left:1.2rem}li{margin:6px 0}li form{display:inline}
 input{font:inherit;padding:8px;border:2px solid var(--line);border-radius:8px;background:transparent;color:inherit;width:100%;text-transform:uppercase;letter-spacing:.1em}
-label{display:flex;flex-direction:column;gap:6px}footer{margin-top:2rem;font-size:.9rem}footer a{color:var(--muted)}`;
+label{display:flex;flex-direction:column;gap:6px}input.plain{text-transform:none}.qrbox{max-width:16rem;margin:8px auto}.qr{width:100%;height:auto;display:block}.code{font-family:ui-monospace,monospace;font-size:1.1rem;letter-spacing:.08em}.codes{columns:2;list-style:none;padding:0}footer{margin-top:2rem;font-size:.9rem}footer a{color:var(--muted)}`;
 
 // Skript der Seiten: Passkey-Abläufe und Bestätigung beim Löschen.
 export const ID_JS = `const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
@@ -140,6 +201,7 @@ const err = document.getElementById('pk-error');
 async function post(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
+  if (j.redirect && j.error) { location.href = j.redirect; throw Object.assign(new Error('redirect'), { server: true, quiet: true }); }
   if (!r.ok) { const x = new Error(j.error || 'http_' + r.status); x.server = true; throw x; }
   return j;
 }
@@ -151,8 +213,10 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
     try {
       const o = await post('/passkey/options', { mode, f });
       let cred;
-      if (mode === 'login') {
-        cred = await navigator.credentials.get({ publicKey: { challenge: unb64(o.challenge), rpId: o.rpId, userVerification: 'preferred', timeout: 120000 } });
+      const get = mode === 'login' || mode === 'second' || mode === 'confirm';
+      if (get) {
+        cred = await navigator.credentials.get({ publicKey: { challenge: unb64(o.challenge), rpId: o.rpId, userVerification: mode === 'login' ? 'preferred' : 'required', timeout: 120000,
+          allowCredentials: (o.allow || []).map((id) => ({ type: 'public-key', id: unb64(id) })) } });
       } else {
         cred = await navigator.credentials.create({ publicKey: {
           challenge: unb64(o.challenge), rp: { id: o.rpId, name: 'TrueGames' },
@@ -162,12 +226,13 @@ for (const btn of document.querySelectorAll('[data-passkey]')) {
           excludeCredentials: (o.exclude || []).map((id) => ({ type: 'public-key', id: unb64(id) })) } });
       }
       const r = cred.response;
-      const response = mode === 'login'
+      const response = get
         ? { clientDataJSON: b64(r.clientDataJSON), authenticatorData: b64(r.authenticatorData), signature: b64(r.signature), userHandle: r.userHandle ? b64(r.userHandle) : null }
         : { clientDataJSON: b64(r.clientDataJSON), attestationObject: b64(r.attestationObject) };
       const done = await post('/passkey/finish', { token: o.token, f, credential: { id: cred.id, response } });
       location.href = done.redirect;
     } catch (e) {
+      if (e.quiet) return;
       if (err) {
         const d = err.dataset;
         err.textContent = e.name === 'NotAllowedError' || e.name === 'AbortError' ? d.cancel : e.name === 'InvalidStateError' ? d.exists : e.server ? d.server.replace('{code}', e.message) : d.server.replace('{code}', e.name || 'error');

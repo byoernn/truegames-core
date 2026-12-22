@@ -51,11 +51,58 @@ export class Account extends DurableObject {
     this.sql.exec('INSERT OR REPLACE INTO profile (id, name) VALUES (1, ?)', name);
     return true;
   }
+  // ---- Sicherheit: zweiter Schritt, TOTP, Wiederherstellungscodes ----
+  #hasSec() { return !!this.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'security'").toArray().length; }
+  #ensureSec() {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS security (id INTEGER PRIMARY KEY CHECK (id = 1), require2 INTEGER DEFAULT 0, totp TEXT, totp_last INTEGER DEFAULT 0, totp_added INTEGER)');
+    this.sql.exec('INSERT OR IGNORE INTO security (id) VALUES (1)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS recovery (hash TEXT PRIMARY KEY)');
+  }
+  #sec() {
+    if (!this.#hasSec()) return { require2: false, totp: null, totpLast: 0, totpAdded: null, recoveryLeft: 0 };
+    const r = this.sql.exec('SELECT require2, totp, totp_last, totp_added FROM security WHERE id = 1').toArray()[0] || {};
+    const left = this.sql.exec('SELECT COUNT(*) AS n FROM recovery').toArray()[0]?.n ?? 0;
+    return { require2: !!r.require2, totp: r.totp ?? null, totpLast: r.totp_last ?? 0, totpAdded: r.totp_added ?? null, recoveryLeft: left };
+  }
+  /** Interne Sicherheitsdaten (mit versiegeltem TOTP-Geheimnis); nur für den Worker. */
+  async security() { return this.#meta() ? this.#sec() : null; }
+  async setRequire2(on) { if (!this.#meta()) return null; this.#ensureSec(); this.sql.exec('UPDATE security SET require2 = ? WHERE id = 1', on ? 1 : 0); return true; }
+  /** TOTP-Geheimnis (versiegelt) setzen; null entfernt es. */
+  async setTotp(sealed) {
+    if (!this.#meta()) return null;
+    this.#ensureSec();
+    this.sql.exec('UPDATE security SET totp = ?, totp_last = 0, totp_added = ? WHERE id = 1', sealed, sealed ? Date.now() : null);
+    return true;
+  }
+  /** Verbraucht einen Zeitschritt. false, wenn er (oder ein späterer) schon benutzt wurde. */
+  async totpUsed(step) {
+    if (!this.#meta() || !this.#hasSec()) return false;
+    const last = this.sql.exec('SELECT totp_last FROM security WHERE id = 1').toArray()[0]?.totp_last ?? 0;
+    if (step <= last) return false;
+    this.sql.exec('UPDATE security SET totp_last = ? WHERE id = 1', step);
+    return true;
+  }
+  async setRecovery(hashes) {
+    if (!this.#meta()) return null;
+    this.#ensureSec();
+    this.sql.exec('DELETE FROM recovery');
+    for (const h of hashes) this.sql.exec('INSERT OR IGNORE INTO recovery (hash) VALUES (?)', h);
+    return true;
+  }
+  async useRecovery(hash) {
+    if (!this.#meta() || !this.#hasSec()) return false;
+    const n = this.sql.exec('SELECT hash FROM recovery WHERE hash = ?', hash).toArray().length;
+    if (!n) return false;
+    this.sql.exec('DELETE FROM recovery WHERE hash = ?', hash);
+    return true;
+  }
   async summary() {
     const m = this.#meta();
     if (!m) return null;
+    const sec = this.#sec();
     return {
       created: m.created, lastUsed: m.last_used, epoch: m.epoch, name: this.#name(),
+      security: { require2: sec.require2, totp: !!sec.totp, totpAdded: sec.totpAdded, recoveryLeft: sec.recoveryLeft },
       logins: this.sql.exec('SELECT login, provider, added FROM logins ORDER BY added').toArray().map((r) => ({ ...r })),
       passkeys: this.sql.exec('SELECT cred_id, added, last_used FROM passkeys ORDER BY added').toArray().map((r) => ({ credId: r.cred_id, added: r.added, lastUsed: r.last_used })),
     };

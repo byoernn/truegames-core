@@ -649,6 +649,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E17 | 22.12.2026 | Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung | Partien liegen normalerweise nicht lange offen; kein Auslagern nötig | Keine Frist für Angemeldete mit Auslagern |
 | E18 | 22.12.2026 | GitHub-Anmeldung über eine GitHub App aus einem Manifest (`/setup/github`) | Der Inhaber legt die App mit einem Klick an; Zugangsdaten holt die Session über die Manifest-Umwandlung | OAuth App von Hand anlegen |
 | E19 | 22.12.2026 | `truegames-id` speichert einen optionalen Benutzernamen und gibt ihn allen Spielen des Kontos | Bequem über alle Spiele; die Person wählt den Namen selbst. Mit Namen können Spiele Pseudonyme verknüpfen, das ist bewusst in Kauf genommen | Name pro Spiel |
+| E22 | 22.12.2026 | Zweiter Faktor: Passkey oder Authenticator-App (TOTP), dazu Wiederherstellungscodes. Pro Konto wählbar „Zweiter Schritt bei jeder Anmeldung“; heikle Aktionen verlangen immer eine Bestätigung der letzten 10 Minuten | Wunsch des Inhabers. TOTP geht in jedem Browser, auch ohne Passkey-Unterstützung (z. B. Ecosia auf Android). Push-Bestätigung über eine App braucht eine eigene App und einen Push-Dienst | Nur Passkeys; SMS (unsicher, braucht Telefonnummer); Push-Bestätigung |
 | E21 | 22.12.2026 | Diagnose über einen zentralen Mini-Collector `truegames-diag` (OTLP/HTTP JSON → Workers Logs), Spiele per Service Binding, standardmäßig aus (docs/diagnose.md) | Ein Ort für alle Diagnosedaten, kein fremder Host im Browser, Free-Plan | Logs je Spiel-Worker; externes Backend |
 | E20 | 22.12.2026 | Anmeldeseite ohne stilles Weiterleiten: mit Sitzung „Weiter als …“ plus alle Wege | Die Person wählt bei jeder Anmeldung selbst; ein anderes Konto bleibt erreichbar | Mit Sitzung direkt zurück zum Spiel |
 
@@ -703,6 +704,11 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | `Gate` | DO für Begrenzungen und Verzeichnisse eines Spiels |
 | `truegames-id` | Anmeldedienst für alle Spiele |
 | Konto | Eintrag in `truegames-id` ohne echten Namen und ohne E-Mail, optional mit Benutzername |
+| Bestätigung | Prüfung mit dem zweiten Faktor vor einer heiklen Aktion; gilt 10 Minuten. Ohne zweiten Faktor: erneute Anmeldung beim eigenen Anbieter |
+| Heikle Aktion | Änderung am Konto: löschen, Anmeldungen oder Passkeys hinzufügen oder entfernen, Benutzername, Einstellungen zum zweiten Faktor |
+| TOTP | Zeitbasierter Einmal-Code aus einer Authenticator-App (RFC 6238, 6 Ziffern, 30 Sekunden) |
+| Wiederherstellungscode | Einmal gültiger Code für den Fall, dass Passkey und Authenticator-App fehlen; 10 Stück, nur als Hash gespeichert |
+| Zweiter Faktor | Passkey oder Authenticator-App (TOTP). Mit „Zweiter Schritt bei jeder Anmeldung“ verlangt das Konto ihn nach jeder Anmeldung über einen Anbieter |
 | Benutzername | Selbst gewählter Name im Konto (1 bis 16 Zeichen, gefiltert). Spiele erhalten ihn bei der Anmeldung und entscheiden selbst, wie sie ihn nutzen |
 | Anmeldung | Verknüpfung eines Kontos mit einem Login-Anbieter oder Passkey |
 | Login-Anbieter | Google, Microsoft, Discord, GitHub |

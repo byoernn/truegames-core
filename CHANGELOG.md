@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.7.0 – 22.12.2026
+
+`truegames-id`: zweiter Faktor und Bestätigung für heikle Aktionen (E22).
+- Authenticator-App (TOTP nach RFC 6238, 6 Ziffern, 30 s): Einrichten auf der Kontoseite mit QR-Code (SVG, Bibliothek `qrcode-generator` 1.4.4, MIT, in `id/src/vendor/`), Link `otpauth://` und Schlüssel zum Abtippen. Das Geheimnis liegt verschlüsselt im Konto; jeder Zeitschritt gilt nur einmal.
+- 10 Wiederherstellungscodes (einmal gültig, nur als Hash gespeichert), beim Einrichten der App oder beim Einschalten des zweiten Schritts.
+- Einstellung „Zweiter Schritt bei jeder Anmeldung“ (nur mit Passkey oder Authenticator-App): Nach einer Anmeldung über einen Anbieter und bei „Weiter als …“ folgt die Seite `/login/zweiter-schritt` mit Passkey, Code oder Wiederherstellungscode. Die Anmeldung mit Passkey selbst zählt schon als zwei Faktoren.
+- Heikle Aktionen (Konto löschen, Anmeldungen und Passkeys hinzufügen oder entfernen, Benutzername, Einstellungen zum zweiten Faktor) verlangen eine Bestätigung in den letzten 10 Minuten: mit Passkey, Code oder Wiederherstellungscode. Konten ohne zweiten Faktor bestätigen mit einer erneuten Anmeldung beim eigenen Anbieter.
+- Begrenzung: 10 Code-Versuche pro Konto in 15 Minuten.
+
 ## 0.6.1 – 22.12.2026
 
 - Neuer Export `handleDiag(request, env, { service, salt? })` aus `truegames-core/server`: Diagnose-Route für Worker ohne Online-Teil (ohne GameRoom und Gate). `createGameWorker` prüft die Route jetzt vor dem Gate.

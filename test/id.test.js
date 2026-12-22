@@ -9,6 +9,7 @@ import { RemoteRoom } from '../src/client/remote-room.js';
 import { createAuth } from '../src/client/auth.js';
 import { randomId, pkceChallenge, sign } from '../src/shared/crypto.js';
 import { softAuthenticator } from './helpers/authenticator.js';
+import { hotp, totpStep } from '../id/src/totp.js';
 
 const ID = 'http://id.test';
 const root = new URL('..', import.meta.url).pathname;
@@ -202,6 +203,14 @@ test('Passkey: neues Konto, Anmeldung, Anbieter dazu, Kontoseite, überall abmel
   const b3 = browser();
   await githubLogin(b3, '/konto', 'u3');
   page = await (await b3.go('/konto')).text();
+  // Konto mit Passkey: Löschen verlangt eine Bestätigung mit dem Passkey (E22)
+  const notFresh = await b3.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(page))}` });
+  assert.equal(notFresh.headers.get('location'), '/konto/bestaetigen');
+  assert.match(await (await b3.go('/konto/bestaetigen')).text(), /data-passkey="confirm"/);
+  o = await (await b3.go('/passkey/options', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'confirm' }) })).json();
+  assert.equal(o.allow.length, 1);
+  fin = await b3.go('/passkey/finish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: o.token, credential: await auth.get({ challenge: o.challenge }) }) });
+  assert.equal((await fin.json()).redirect, '/konto?ok=confirmed');
   const del = await b3.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(page))}` });
   assert.equal(del.headers.get('location'), '/konto?done=deleted');
   const fresh = await (await exchange(await gameLogin(browser(), 'u3'))).json();
@@ -296,3 +305,76 @@ function until(room, pred, ms = 5000) {
     off = room.on('state', (i) => { if (pred(i)) { clearTimeout(t); off(); resolve(i); } });
   });
 }
+
+test('Zweiter Faktor: TOTP einrichten, zweiter Schritt bei der Anmeldung, Wiederherstellungscode, Bestätigung (E22)', async () => {
+  const form = (b, path, body) => b.go(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
+  const b = browser();
+  await githubLogin(b, '/konto', 'u7');
+  let page = await (await b.go('/konto')).text();
+  assert.match(page, /Authenticator/);
+  assert.doesNotMatch(page, /name="on" value="1"/); // ohne Faktor kein Schalter
+  // Frisch angemeldet (ohne Faktor): Einrichten erlaubt
+  const setup = await (await form(b, '/konto/totp-start', `csrf=${encodeURIComponent(csrfOf(page))}`)).text();
+  assert.match(setup, /<svg class="qr"/);
+  const secret = setup.match(/<p class="code">([A-Z2-7 ]+)<\/p>/)[1].replace(/ /g, '');
+  const token = setup.match(/name="token" value="([^"]+)"/)[1];
+  const csrf = csrfOf(setup);
+  assert.equal((await form(b, '/konto/totp-confirm', `csrf=${encodeURIComponent(csrf)}&token=${encodeURIComponent(token)}&code=000000`)).status, 400);
+  const rec = await (await form(b, '/konto/totp-confirm', `csrf=${encodeURIComponent(csrf)}&token=${encodeURIComponent(token)}&code=${await hotp(secret, totpStep())}`)).text();
+  const codes = [...rec.matchAll(/<li class="code">([A-Z0-9-]+)<\/li>/g)].map((m) => m[1]);
+  assert.equal(codes.length, 10);
+  // Zweiten Schritt einschalten
+  page = await (await b.go('/konto')).text();
+  assert.match(page, /name="on" value="1"/);
+  assert.equal((await form(b, '/konto/require2', `csrf=${encodeURIComponent(csrfOf(page))}&on=1`)).headers.get('location'), '/konto?ok=saved');
+  // Neue Anmeldung im Spiel: GitHub allein reicht nicht mehr
+  const b2 = browser();
+  const verifier = randomId(48); const state = randomId(24);
+  const res = await githubLogin(b2, `/login?client=zahlenraten&state=${state}&challenge=${await pkceChallenge(verifier)}`, 'u7');
+  assert.equal(res.headers.get('location'), '/login/zweiter-schritt');
+  assert.equal((await b2.go('/konto')).status, 302); // noch keine Sitzung
+  const second = await (await b2.go('/login/zweiter-schritt')).text();
+  assert.match(second, /name="code"/);
+  assert.equal((await form(b2, '/login/zweiter-schritt', 'code=123456')).status, 400);
+  // Wiederherstellungscode: gilt einmal
+  const ok = await form(b2, '/login/zweiter-schritt', `code=${codes[0].toLowerCase().replace('-', '')}`);
+  const to = new URL(ok.headers.get('location').replace('#/anmeldung?', '?'));
+  assert.equal(to.origin, 'https://game.test');
+  assert.equal((await exchange({ code: to.searchParams.get('code'), verifier })).status, 200);
+  // „Weiter als …“ fragt den zweiten Schritt jedes Mal ab; jetzt mit TOTP (nächster Zeitschritt, der aktuelle ist verbraucht)
+  const cont = await continueLogin(b2, `/login?client=zahlenraten&state=${randomId(24)}&challenge=${await pkceChallenge(randomId(48))}`);
+  assert.equal(cont.headers.get('location'), '/login/zweiter-schritt');
+  const used = await form(b2, '/login/zweiter-schritt', `code=${codes[0]}`);
+  assert.equal(used.status, 400); // Code schon verbraucht
+  const viaTotp = await form(b2, '/login/zweiter-schritt', `code=${await hotp(secret, totpStep() + 1)}`);
+  assert.match(viaTotp.headers.get('location'), /^https:\/\/game\.test\/#\/anmeldung\?/);
+  // Dritter Browser: Anmeldung mit GitHub + Code, dann nach Ablauf der Bestätigung … hier: frische Sitzung ohne Faktor-Prüfung gibt es nicht mehr
+  page = await (await b2.go('/konto')).text();
+  assert.equal((await form(b2, '/konto/name', `csrf=${encodeURIComponent(csrfOf(page))}&name=Kai`)).headers.get('location'), '/konto?ok=name');
+  // Zweiten Schritt aus, dann neue Sitzung nur mit GitHub: heikle Aktion verlangt Bestätigung mit Code
+  assert.equal((await form(b2, '/konto/require2', `csrf=${encodeURIComponent(csrfOf(page))}&on=0`)).headers.get('location'), '/konto?ok=saved');
+  const b3 = browser();
+  await githubLogin(b3, '/konto', 'u7');
+  page = await (await b3.go('/konto')).text();
+  assert.equal((await form(b3, '/konto/delete', `csrf=${encodeURIComponent(csrfOf(page))}`)).headers.get('location'), '/konto/bestaetigen');
+  const conf = await (await b3.go('/konto/bestaetigen')).text();
+  assert.doesNotMatch(conf, /href="\/start\/github/); // mit Faktor kein erneutes Anmelden als Bestätigung
+  assert.equal((await form(b3, '/konto/bestaetigen', `csrf=${encodeURIComponent(csrfOf(conf))}&code=${codes[1]}`)).headers.get('location'), '/konto?ok=confirmed');
+  assert.equal((await form(b3, '/konto/delete', `csrf=${encodeURIComponent(csrfOf(page))}`)).headers.get('location'), '/konto?done=deleted');
+});
+
+test('Bestätigung ohne zweiten Faktor: erneut mit dem Anbieter anmelden', async () => {
+  const b = browser();
+  await githubLogin(b, '/konto', 'u8');
+  const page = await (await b.go('/konto')).text();
+  // Frische Anmeldung zählt 10 Minuten. Die Seite „Bestätigen“ bietet den Anbieter des Kontos an.
+  const conf = await (await b.go('/konto/bestaetigen')).text();
+  const href = conf.match(/href="(\/start\/github\?f=[^"]+)"/)[1].replace(/&amp;/g, '&');
+  const res = await githubLogin(b, href, 'u8');
+  assert.equal(res.headers.get('location'), '/konto?ok=confirmed');
+  // Ein anderes GitHub-Konto bestätigt nicht
+  const conf2 = await (await b.go('/konto/bestaetigen')).text();
+  const other = await githubLogin(b, conf2.match(/href="(\/start\/github\?f=[^"]+)"/)[1].replace(/&amp;/g, '&'), 'u9');
+  assert.equal(other.headers.get('location'), '/konto/bestaetigen?e=other');
+  assert.equal((await b.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(page))}` })).headers.get('location'), '/konto?done=deleted');
+});

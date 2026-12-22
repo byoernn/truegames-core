@@ -26,7 +26,9 @@ Stand: 22.12.2026
 - [x] Frist: Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung (Entscheidung des Inhabers, 22.12.2026). Auslagern entfällt für Version 1.
 - [x] Diagnose-Collector `truegames-diag` gebaut und deployt (22.12.2026, docs/diagnose.md, E21).
 - [ ] Eigener API-Token nur zum Lesen von Workers Observability (Inhaber). Bis dahin liest die Session mit dem vorhandenen Token.
-- [ ] Passkey auf Android: „Passkey hinzufügen“ scheitert sofort ohne Dialog (HMD Skyline, Android 15). Fehlerbericht `passkey_report` in Workers Logs, Ursache offen.
+- [x] Passkey auf Android: „Passkey hinzufügen“ scheiterte im Custom Tab, weil der Standardbrowser Ecosia keinen Plattform-Authenticator meldet. In Chrome geht es. Vorschlag an die App: Anmeldung bevorzugt in Chrome öffnen.
+- [x] Zweiter Faktor (E22): Authenticator-App (TOTP), Wiederherstellungscodes, „Zweiter Schritt bei jeder Anmeldung“, Bestätigung für heikle Aktionen.
+- [ ] Später möglich: Push-Bestätigung in der TrueGames-App (Anmeldung auf einem anderen Gerät mit „Zulassen“ bestätigen). Braucht einen Push-Dienst und eine Entscheidung des Inhabers.
 - [ ] Entscheidung des Inhabers: Braucht TrueGames die Grenze „ab 13“ noch? Jedes Spiel nennt seine Altersempfehlung jetzt selbst. Die Grenze regelt also keine Inhalte mehr, nur noch Daten. Analyse aus der Session Gewächshaus 7, keine Rechtsberatung:
   - Auch ein Konto ohne Namen und E-Mail verarbeitet personenbezogene Daten: die Kennung von Passkey oder Anbieter und das Pseudonym `pid`, dazu optional den Benutzernamen (E19). Den Benutzernamen wählt die Person selbst, er ist nicht der Name beim Anbieter, und alle Spiele des Kontos erhalten ihn.
   - Bei Einwilligung gilt Art. 8 DSGVO, in Deutschland ab 16. Bei Vertrag als Rechtsgrundlage (Art. 6 Abs. 1 b) gilt Art. 8 nicht. Die 13 kommt eher aus COPPA (USA).

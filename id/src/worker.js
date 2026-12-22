@@ -5,18 +5,22 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { sign, verify, hmacB64, randomId, pkceChallenge, b64url, utf8, fromB64url, fromUtf8, safeEqual } from '../../src/shared/crypto.js';
 import { enabledProviders, authorizeUrl, fetchSubject } from './providers.js';
 import { verifyRegistration, verifyAssertion } from './webauthn.js';
-import { loginPage, accountPage, codePage, messagePage, appCallbackPage, githubSetupPage, githubSetupDone, CSP, ID_CSS, ID_JS } from './pages.js';
+import { loginPage, accountPage, codePage, messagePage, appCallbackPage, githubSetupPage, githubSetupDone, secondPage, confirmPage, totpSetupPage, recoveryPage, CSP, ID_CSS, ID_JS } from './pages.js';
+import { newTotpSecret, verifyTotp, otpauthUri, qrSvg } from './totp.js';
 import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.6.1';
+export const ID_VERSION = '0.7.0';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
 const DEVICE_MS = 10 * 60e3;
 const USER_CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ23456789';
 const NEW_ACCOUNTS_PER_HOUR = 10;
+const FRESH_MS = 10 * 60e3; // Bestätigung für heikle Aktionen gilt 10 Minuten
+const SECOND_MS = 10 * 60e3; // Zeit für den zweiten Schritt nach der Anmeldung
+const RECOVERY_COUNT = 10;
 
 // ---------- Konfiguration ----------
 function config(env) {
@@ -59,10 +63,59 @@ async function session(req, env, c) {
   const a = acct(env, data.acc);
   const ep = await a.epoch();
   if (ep !== data.ep) return null; // Konto gelöscht oder überall abgemeldet
-  return { acc: data.acc, ep };
+  return { acc: data.acc, ep, f: data.f || 0, l: data.l || 0 };
 }
-async function sessionCookie(c, acc, ep) {
-  return cookie('tg_sid', await sign(c.secret, 'sid', { acc, ep, exp: Date.now() + SESSION_MS }), SESSION_MS / 1000);
+// f: Zeitpunkt der letzten Prüfung mit Passkey, Authenticator-Code oder Wiederherstellungscode.
+// l: Zeitpunkt der letzten Anmeldung über einen Anbieter.
+async function sessionCookie(c, acc, ep, { f = 0, l = 0 } = {}) {
+  return cookie('tg_sid', await sign(c.secret, 'sid', { acc, ep, f, l, exp: Date.now() + SESSION_MS }), SESSION_MS / 1000);
+}
+
+// ---------- Zweiter Schritt und Bestätigung (E22) ----------
+const hasFactor = (sum) => sum.passkeys.length > 0 || sum.security.totp;
+const needsSecond = (sum) => sum.security.require2 && hasFactor(sum);
+/** Heikle Aktionen: mit zweitem Faktor muss er in den letzten 10 Minuten geprüft sein, sonst eine frische Anmeldung. */
+const isFresh = (s, sum, now = Date.now()) => (hasFactor(sum) ? now - s.f < FRESH_MS : now - Math.max(s.f, s.l) < FRESH_MS);
+async function pendingCookie(c, acc, ep, flow) {
+  return cookie('tg_2fa', await sign(c.secret, '2fa', { acc, ep, flow, exp: Date.now() + SECOND_MS }), SECOND_MS / 1000);
+}
+async function pending(req, env, c) {
+  const p = await verify(c.secret, '2fa', readCookie(req, 'tg_2fa'));
+  if (!p || (await acct(env, p.acc).epoch()) !== p.ep) return null;
+  return p;
+}
+const clearPending = () => cookie('tg_2fa', '', 0);
+const recoveryHash = (env, acc, code) => hmacB64(env.PEPPER, `rc:${acc}:${code}`);
+const normRecovery = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.{4})$/, '$1-$2');
+async function newRecoveryCodes(env, acc) {
+  const codes = Array.from({ length: RECOVERY_COUNT }, () => userCode());
+  await acct(env, acc).setRecovery(await Promise.all(codes.map((x) => recoveryHash(env, acc, x))));
+  return codes;
+}
+/** Prüft einen Authenticator-Code (6 Ziffern) oder einen Wiederherstellungscode. Begrenzt auf 10 Versuche in 15 Minuten. */
+async function checkCode(env, c, acc, raw) {
+  const lim = env.LIMITER.get(env.LIMITER.idFromName(`2fa:${acc}`));
+  if (!(await lim.hit(10, 15 * 60e3))) return 'rate';
+  const a = acct(env, acc);
+  const code = String(raw || '').replace(/\s/g, '');
+  if (/^\d{6}$/.test(code)) {
+    const sec = await a.security();
+    const secret = sec?.totp ? (await unseal(c.secret, sec.totp))?.s : null;
+    if (!secret) return null;
+    const step = await verifyTotp(secret, code, { lastStep: sec.totpLast });
+    return step !== null && (await a.totpUsed(step)) ? 'totp' : null;
+  }
+  const rc = normRecovery(code);
+  if (/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(rc) && (await a.useRecovery(await recoveryHash(env, acc, rc)))) return 'recovery';
+  return null;
+}
+/** Nach dem ersten Schritt: entweder Sitzung oder zuerst der zweite Schritt. */
+async function afterLogin(req, env, c, flow, acc, cookies, { f = 0, l = Date.now() } = {}) {
+  const a = acct(env, acc);
+  const sum = await a.summary();
+  const ep = sum.epoch;
+  if (needsSecond(sum) && Date.now() - f >= FRESH_MS) return redirect('/login/zweiter-schritt', [...cookies, await pendingCookie(c, acc, ep, flow)]);
+  return redirect(await finish(req, env, c, flow, acc), [...cookies, await sessionCookie(c, acc, ep, { f, l })]);
 }
 async function ipHash(req, env) {
   return hmacB64(env.PEPPER, `ip:${req.headers.get('cf-connecting-ip') || 'local'}:${new Date().toISOString().slice(0, 10)}`);
@@ -135,6 +188,10 @@ async function routeStart(req, env, c, name) {
   const p = c.providers[name];
   const flow = await unpackFlow(c, url.searchParams.get('f'));
   if (!p || !flow) return redirect('/konto');
+  if (flow.k === 'konto') {
+    const s = await session(req, env, c);
+    if (s && !isFresh(s, await acct(env, s.acc).summary())) return redirect('/konto/bestaetigen');
+  }
   const nonce = randomId(16);
   const state = await sign(c.secret, 'oauth', { p: name, flow, nonce, exp: Date.now() + FLOW_MS });
   return redirect(authorizeUrl(p, { redirectUri: `${origin(req)}/cb/${name}`, state }), [cookie('tg_oauth', nonce, FLOW_MS / 1000, `/cb/${name}`)]);
@@ -156,45 +213,63 @@ async function routeCallback(req, env, c, name, fetchImpl) {
   const s = await session(req, env, c);
   let acc = await idx.get();
   if (acc && !(await acct(env, acc).exists())) { await idx.clear(); acc = null; }
+  if (s && st.flow.k === 'confirm') {
+    // Bestätigung ohne zweiten Faktor: erneut mit einem Anbieter des eigenen Kontos anmelden
+    if (acc !== s.acc) return redirect('/konto/bestaetigen?e=other', [clear]);
+    return redirect('/konto?ok=confirmed', [clear, await sessionCookie(c, s.acc, s.ep, { f: s.f, l: Date.now() })]);
+  }
   if (s && st.flow.k === 'konto') {
-    // Anmeldung zum angemeldeten Konto hinzufügen
+    // Anmeldung zum angemeldeten Konto hinzufügen (heikle Aktion: nur frisch bestätigt)
+    if (!isFresh(s, await acct(env, s.acc).summary())) return redirect('/konto/bestaetigen', [clear]);
     if (acc && acc !== s.acc) return redirect('/konto?e=login_in_use', [clear]);
     if (!acc) await idx.claim(s.acc);
     await acct(env, s.acc).addLogin(login, name);
     acc = s.acc;
+    return redirect('/konto', [clear, await sessionCookie(c, s.acc, s.ep, { f: s.f, l: s.l })]);
   } else if (!acc) {
     if (!(await mayCreateAccount(req, env))) return back('rate');
     const fresh = await newAccount(env);
     acc = await idx.claim(fresh);
     await acct(env, acc).addLogin(login, name);
   }
-  const ep = await acct(env, acc).epoch();
-  return redirect(await finish(req, env, c, st.flow, acc), [clear, await sessionCookie(c, acc, ep)]);
+  // Gleiches Konto wie die bestehende Sitzung: die letzte Faktor-Prüfung bleibt gültig
+  const f = s && s.acc === acc ? s.f : 0;
+  return afterLogin(req, env, c, st.flow, acc, [clear], { f });
 }
 
 // ---------- Passkeys ----------
 async function routePasskeyOptions(req, env, c) {
   const body = await req.json().catch(() => ({}));
-  const mode = ['login', 'register', 'add'].includes(body.mode) ? body.mode : null;
-  const flow = await unpackFlow(c, body.f);
+  const mode = ['login', 'register', 'add', 'second', 'confirm'].includes(body.mode) ? body.mode : null;
+  const flow = mode === 'second' || mode === 'confirm' ? { k: 'konto' } : await unpackFlow(c, body.f);
   if (!mode || !flow) return json({ error: 'bad_request' }, 400);
   const challenge = randomId(32);
   let acc = null;
   let exclude = [];
-  if (mode === 'add') {
+  let allow = [];
+  if (mode === 'add' || mode === 'confirm') {
     const s = await session(req, env, c);
     if (!s) return json({ error: 'no_session' }, 401);
     acc = s.acc;
-    exclude = (await acct(env, acc).summary()).passkeys.map((k) => k.credId);
+    const sum = await acct(env, acc).summary();
+    if (mode === 'add') {
+      if (!isFresh(s, sum)) return json({ error: 'confirm', redirect: '/konto/bestaetigen' }, 403);
+      exclude = sum.passkeys.map((k) => k.credId);
+    } else allow = sum.passkeys.map((k) => k.credId);
+  } else if (mode === 'second') {
+    const pd = await pending(req, env, c);
+    if (!pd) return json({ error: 'expired' }, 401);
+    acc = pd.acc;
+    allow = (await acct(env, acc).summary()).passkeys.map((k) => k.credId);
   } else if (mode === 'register') acc = randomId(16);
   const token = await sign(c.secret, 'pk', { mode, challenge, acc, exp: Date.now() + 5 * 60e3 });
-  return json({ challenge, rpId: rpId(req), token, userId: acc ? b64url(utf8(acc)) : null, userName: 'TrueGames', exclude });
+  return json({ challenge, rpId: rpId(req), token, userId: acc && (mode === 'register' || mode === 'add') ? b64url(utf8(acc)) : null, userName: 'TrueGames', exclude, allow });
 }
 
 async function routePasskeyFinish(req, env, c) {
   const body = await req.json().catch(() => ({}));
   const t = await verify(c.secret, 'pk', body.token);
-  const flow = await unpackFlow(c, body.f);
+  const flow = t && (t.mode === 'second' || t.mode === 'confirm') ? { k: 'konto' } : await unpackFlow(c, body.f);
   const cred = body.credential;
   if (!t || !flow || !cred || typeof cred.response !== 'object') return json({ error: 'bad_request' }, 400);
   // Einmal-Challenge: ein zweites Einlösen derselben Challenge scheitert.
@@ -204,10 +279,11 @@ async function routePasskeyFinish(req, env, c) {
   const rp = { challenge: t.challenge, origin: origin(req), rpId: rpId(req) };
   let acc;
   try {
-    if (t.mode === 'login') {
+    if (t.mode === 'login' || t.mode === 'second' || t.mode === 'confirm') {
       const handle = cred.response.userHandle;
       if (typeof handle !== 'string') return json({ error: 'unknown_passkey' }, 400);
       acc = fromUtf8(fromB64url(handle));
+      if (t.mode !== 'login' && acc !== t.acc) return json({ error: 'other_account' }, 400);
       const a = acct(env, acc);
       const stored = await a.passkey(cred.id);
       if (!stored) return json({ error: 'unknown_passkey' }, 400);
@@ -229,7 +305,22 @@ async function routePasskeyFinish(req, env, c) {
     return json({ error: e.message || 'passkey' }, 400);
   }
   const ep = await acct(env, acc).epoch();
-  return json({ redirect: await finish(req, env, c, flow, acc) }, 200, { 'set-cookie': await sessionCookie(c, acc, ep) });
+  const now = Date.now();
+  // Ein Passkey mit Prüfung am Gerät zählt als zweiter Faktor: frisch bestätigt
+  if (t.mode === 'confirm') {
+    const s = await session(req, env, c);
+    return json({ redirect: '/konto?ok=confirmed' }, 200, { 'set-cookie': await sessionCookie(c, acc, ep, { f: now, l: s?.l || 0 }) });
+  }
+  if (t.mode === 'second') {
+    const pd = await pending(req, env, c);
+    if (!pd || pd.acc !== acc) return json({ error: 'expired' }, 401);
+    const h = new Headers({ 'content-type': 'application/json', ...SEC });
+    h.append('set-cookie', await sessionCookie(c, acc, ep, { f: now, l: now }));
+    h.append('set-cookie', clearPending());
+    return new Response(JSON.stringify({ redirect: await finish(req, env, c, pd.flow, acc) }), { status: 200, headers: h });
+  }
+  const s = t.mode === 'add' ? await session(req, env, c) : null;
+  return json({ redirect: await finish(req, env, c, flow, acc) }, 200, { 'set-cookie': await sessionCookie(c, acc, ep, { f: now, l: s?.l || now }) });
 }
 
 // ---------- Kontoseite ----------
@@ -243,17 +334,25 @@ async function routeAccount(req, env, c, lang) {
     if (done === 'deleted' || done === 'logout') return html(messagePage(lang, tr(lang, 'account'), tr(lang, done === 'deleted' ? 'deleted' : 'loggedOut')));
     return redirect(`/login?f=${encodeURIComponent(await packFlow(c, { k: 'konto' }))}`);
   }
+  const a = acct(env, s.acc);
+  if (url.pathname === '/konto/bestaetigen') return routeConfirm(req, env, c, lang, s, a);
   if (req.method === 'GET') {
-    const summary = await acct(env, s.acc).summary();
-    const note = url.searchParams.get('e') === 'bad_name' ? { error: tr(lang, 'nameBad') } : url.searchParams.get('ok') === 'name' ? { ok: tr(lang, 'nameSaved') } : {};
-    return html(accountPage(lang, { summary, providers: Object.values(c.providers), flow: await packFlow(c, { k: 'konto' }), csrf: await csrfFor(c, s), ...note }));
+    const summary = await a.summary();
+    const e = url.searchParams.get('e'); const ok = url.searchParams.get('ok');
+    const note = e === 'bad_name' ? { error: tr(lang, 'nameBad') } : e === 'no_factor' ? { error: tr(lang, 'needFactor') }
+      : ok === 'name' ? { ok: tr(lang, 'nameSaved') } : ok === 'confirmed' ? { ok: tr(lang, 'confirmed') } : ok === 'saved' ? { ok: tr(lang, 'saved') } : {};
+    return html(accountPage(lang, { summary, providers: Object.values(c.providers), flow: await packFlow(c, { k: 'konto' }), csrf: await csrfFor(c, s), fresh: isFresh(s, summary), ...note }));
   }
   const form = await req.formData();
   if (!safeEqual(String(form.get('csrf') || ''), await csrfFor(c, s))) return redirect('/konto?e=csrf');
-  const a = acct(env, s.acc);
   const sum = await a.summary();
   const total = sum.logins.length + sum.passkeys.length;
   const clear = cookie('tg_sid', '', 0);
+  // Heikle Aktionen nur frisch bestätigt (E22). Abmelden bleibt immer möglich.
+  const SENSITIVE = ['/konto/remove-login', '/konto/remove-passkey', '/konto/name', '/konto/delete', '/konto/totp-start', '/konto/totp-confirm', '/konto/totp-remove', '/konto/require2', '/konto/recovery-new'];
+  if (SENSITIVE.includes(url.pathname) && !isFresh(s, sum)) return redirect('/konto/bestaetigen');
+  // Ohne zweiten Faktor kann der zweite Schritt nicht verlangt bleiben
+  const dropRequire2 = async () => { const now = await a.summary(); if (!hasFactor(now) && now.security.require2) await a.setRequire2(false); };
   switch (url.pathname) {
     case '/konto/remove-login': {
       const login = String(form.get('login') || '');
@@ -262,9 +361,38 @@ async function routeAccount(req, env, c, lang) {
     }
     case '/konto/remove-passkey': {
       const id = String(form.get('cred') || '');
-      if (total > 1) await a.removePasskey(id);
+      if (total > 1) { await a.removePasskey(id); await dropRequire2(); }
       return redirect('/konto');
     }
+    case '/konto/totp-start': {
+      const secret = newTotpSecret();
+      const token = await sign(c.secret, 'totp-setup', { acc: s.acc, secret, exp: Date.now() + 15 * 60e3 });
+      const uri = otpauthUri(secret, sum.name || 'Konto');
+      return html(totpSetupPage(lang, { csrf: await csrfFor(c, s), token, secret, uri, qr: qrSvg(uri) }));
+    }
+    case '/konto/totp-confirm': {
+      const t = await verify(c.secret, 'totp-setup', String(form.get('token') || ''));
+      if (!t || t.acc !== s.acc) return redirect('/konto');
+      const step = await verifyTotp(t.secret, form.get('code'));
+      if (step === null) {
+        const uri = otpauthUri(t.secret, sum.name || 'Konto');
+        return html(totpSetupPage(lang, { csrf: await csrfFor(c, s), token: String(form.get('token')), secret: t.secret, uri, qr: qrSvg(uri), error: tr(lang, 'codeWrong') }), 400);
+      }
+      await a.setTotp(await seal(c.secret, { s: t.secret }));
+      await a.totpUsed(step);
+      const cookies = [await sessionCookie(c, s.acc, s.ep, { f: Date.now(), l: s.l })];
+      if (sum.security.recoveryLeft > 0) return redirect('/konto?ok=saved', cookies);
+      return html(recoveryPage(lang, await newRecoveryCodes(env, s.acc)), 200, { 'set-cookie': cookies[0] });
+    }
+    case '/konto/totp-remove': await a.setTotp(null); await dropRequire2(); return redirect('/konto?ok=saved');
+    case '/konto/require2': {
+      const on = form.get('on') === '1';
+      if (on && !hasFactor(sum)) return redirect('/konto?e=no_factor');
+      await a.setRequire2(on);
+      if (on && sum.security.recoveryLeft === 0) return html(recoveryPage(lang, await newRecoveryCodes(env, s.acc)));
+      return redirect('/konto?ok=saved');
+    }
+    case '/konto/recovery-new': return html(recoveryPage(lang, await newRecoveryCodes(env, s.acc)));
     case '/konto/name': {
       const raw = String(form.get('name') || '').trim();
       if (!raw) { await a.setName(null); return redirect('/konto?ok=name'); }
@@ -282,6 +410,38 @@ async function routeAccount(req, env, c, lang) {
     }
     default: return new Response('not found', { status: 404 });
   }
+}
+
+/** Bestätigung für heikle Aktionen: Passkey, Authenticator-Code, Wiederherstellungscode oder (ohne Faktor) erneut anmelden. */
+async function routeConfirm(req, env, c, lang, s, a) {
+  const sum = await a.summary();
+  const view = async (error) => html(confirmPage(lang, {
+    csrf: await csrfFor(c, s), passkeys: sum.passkeys.length > 0, codes: sum.security.totp || sum.security.recoveryLeft > 0,
+    providers: hasFactor(sum) ? [] : Object.values(c.providers).filter((p) => sum.logins.some((l) => l.provider === p.name)),
+    flow: await packFlow(c, { k: 'confirm' }), error,
+  }), error ? 400 : 200);
+  if (req.method === 'GET') return view(new URL(req.url).searchParams.get('e') === 'other' ? tr(lang, 'confirmOther') : '');
+  const form = await req.formData();
+  if (!safeEqual(String(form.get('csrf') || ''), await csrfFor(c, s))) return redirect('/konto?e=csrf');
+  const r = await checkCode(env, c, s.acc, form.get('code'));
+  if (r === 'rate') return view(tr(lang, 'errRate'));
+  if (!r) return view(tr(lang, 'codeWrong'));
+  return redirect('/konto?ok=confirmed', [await sessionCookie(c, s.acc, s.ep, { f: Date.now(), l: s.l })]);
+}
+
+/** Zweiter Schritt nach der Anmeldung (Konto verlangt ihn). */
+async function routeSecond(req, env, c, lang) {
+  const pd = await pending(req, env, c);
+  if (!pd) return redirect(`/login?f=${encodeURIComponent(await packFlow(c, { k: 'konto' }))}&e=expired`);
+  const sum = await acct(env, pd.acc).summary();
+  const view = (error) => html(secondPage(lang, { passkeys: sum.passkeys.length > 0, codes: sum.security.totp || sum.security.recoveryLeft > 0, error }), error ? 400 : 200);
+  if (req.method === 'GET') return view('');
+  const form = await req.formData();
+  const r = await checkCode(env, c, pd.acc, form.get('code'));
+  if (r === 'rate') return view(tr(lang, 'errRate'));
+  if (!r) return view(tr(lang, 'codeWrong'));
+  const now = Date.now();
+  return redirect(await finish(req, env, c, pd.flow, pd.acc), [clearPending(), await sessionCookie(c, pd.acc, pd.ep, { f: now, l: now })]);
 }
 
 // ---------- Geräte-Code ----------
@@ -405,8 +565,12 @@ export function createIdWorker({ fetchImpl } = {}) {
           const flow = await unpackFlow(c, String(form.get('f') || ''));
           if (!flow) return html(messagePage(lang, tr(lang, 'title'), tr(lang, 'error', { code: 'expired' })), 400);
           if (!s || !safeEqual(String(form.get('csrf') || ''), await csrfFor(c, s))) return redirect(`/login?f=${encodeURIComponent(await packFlow(c, flow))}`);
+          // Verlangt das Konto den zweiten Schritt, fragt „Weiter als …“ ihn jedes Mal ab
+          const sum = await acct(env, s.acc).summary();
+          if (needsSecond(sum)) return redirect('/login/zweiter-schritt', [await pendingCookie(c, s.acc, s.ep, flow)]);
           return redirect(await finish(req, env, c, flow, s.acc));
         }
+        if (p === '/login/zweiter-schritt') return await routeSecond(req, env, c, lang);
         if (p === '/setup/github') {
           // Nur das Formular an GitHub; die CSP erlaubt dafür form-action github.com.
           return html(githubSetupPage(lang, { origin: url.origin, state: randomId(16) }), 200, { 'content-security-policy': CSP.replace("form-action 'self'", "form-action https://github.com") });
