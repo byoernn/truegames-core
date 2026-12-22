@@ -88,10 +88,19 @@ async function githubLogin(b, start, user) {
   return githubLogin(b, `/start/github?f=${encodeURIComponent(f)}`, user);
 }
 
-async function gameLogin(b, user) {
+async function continueLogin(b, start) {
+  // Mit Sitzung: Die Anmeldeseite zeigt „Weiter als …“ (kein stilles Weiterleiten). Das Formular absenden.
+  const html = await (await b.go(start)).text();
+  assert.match(html, /action="\/login\/continue"/);
+  const f = html.match(/name="f" value="([^"]+)"/)[1].replace(/&amp;/g, '&');
+  return b.go('/login/continue', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(html))}&f=${encodeURIComponent(f)}` });
+}
+
+async function gameLogin(b, user, { cont = false } = {}) {
   const verifier = randomId(48);
   const state = randomId(24);
-  const res = await githubLogin(b, `/login?client=zahlenraten&state=${state}&challenge=${await pkceChallenge(verifier)}`, user);
+  const start = `/login?client=zahlenraten&state=${state}&challenge=${await pkceChallenge(verifier)}`;
+  const res = cont ? await continueLogin(b, start) : await githubLogin(b, start, user);
   assert.equal(res.status, 302);
   const to = new URL(res.headers.get('location').replace('#/anmeldung?', '?'));
   assert.equal(to.origin, 'https://game.test');
@@ -133,7 +142,13 @@ test('OAuth: Code mit PKCE einlösen, nur einmal, pid stabil und pro Person vers
   const a = browser();
   const { code, verifier } = await gameLogin(a, 'u1');
   assert.equal((await exchange({ code, verifier: randomId(48) })).status, 400); // falscher Verifier verbraucht den Code
-  const again = await gameLogin(a, 'u1'); // Sitzung auf truegames-id: direkt zurück
+  const again = await gameLogin(a, 'u1', { cont: true }); // Sitzung auf truegames-id: „Weiter als …“
+  // Die Seite mit Sitzung zeigt auch alle anderen Wege; „Weiter“ ohne gültiges CSRF-Feld führt zurück zur Seite
+  const withSession = await (await a.go(`/login?client=zahlenraten&state=${randomId(24)}&challenge=${'y'.repeat(43)}`)).text();
+  assert.match(withSession, /data-passkey="register"/);
+  assert.match(withSession, /href="\/start\/github/);
+  const bad = await a.go('/login/continue', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=x&f=${encodeURIComponent(withSession.match(/name="f" value="([^"]+)"/)[1].replace(/&amp;/g, '&'))}` });
+  assert.match(bad.headers.get('location'), /^\/login\?f=/);
   const r = await exchange(again);
   assert.equal(r.status, 200);
   const t1 = await r.json();
@@ -175,7 +190,7 @@ test('Passkey: neues Konto, Anmeldung, Anbieter dazu, Kontoseite, überall abmel
   assert.match(page, /GitHub/);
   // GitHub-Login u3 führt jetzt zu diesem Konto: gleiches pid wie über den Passkey
   const viaGh = await (await exchange(await gameLogin(browser(), 'u3'))).json();
-  const viaPk = await (await exchange(await gameLogin(b2, 'egal'))).json();
+  const viaPk = await (await exchange(await gameLogin(b2, 'egal', { cont: true }))).json(); // Sitzung aus dem Passkey: „Weiter als …“
   assert.equal(viaGh.pid, viaPk.pid);
   // Überall abmelden: alte Sitzung in b ist ungültig
   const csrf = csrfOf(page);

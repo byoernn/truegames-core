@@ -13,14 +13,17 @@ export function page(lang, title, body, { script = false } = {}) {
 <footer><a href="/datenschutz">${esc(tr(lang, 'privacy'))}</a></footer></main>${script ? '<script type="module" src="/id.js"></script>' : ''}</body></html>`;
 }
 
-export function loginPage(lang, { providers, flow, error }) {
+export function loginPage(lang, { providers, flow, error, current = null }) {
   const btns = providers.map((p) => `<a class="btn" href="/start/${p.name}?f=${encodeURIComponent(flow)}">${esc(tr(lang, 'with', { name: p.label }))}</a>`).join('');
   return page(lang, tr(lang, 'title'), `
 <h1>${esc(tr(lang, 'title'))}</h1>
 <p>${esc(tr(lang, 'intro'))}</p>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+${current ? `<form method="post" action="/login/continue" class="stack"><input type="hidden" name="csrf" value="${esc(current.csrf)}"><input type="hidden" name="f" value="${esc(flow)}">
+<button class="btn primary" type="submit">${esc(current.name ? tr(lang, 'continueAs', { name: current.name }) : tr(lang, 'continueSame'))}</button></form>
+<p class="muted">${esc(tr(lang, 'otherWay'))}</p>` : ''}
 <div class="stack" data-flow="${esc(flow)}" id="flow">
-  <button class="btn primary" type="button" data-passkey="login">${esc(tr(lang, 'passkey'))}</button>
+  <button class="btn ${current ? '' : 'primary'}" type="button" data-passkey="login">${esc(tr(lang, 'passkey'))}</button>
   ${btns}
   <p class="muted">${esc(tr(lang, 'or'))}</p>
   <button class="btn" type="button" data-passkey="register">${esc(tr(lang, 'passkeyNew'))}</button>

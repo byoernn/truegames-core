@@ -10,7 +10,7 @@ import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.5.2';
+export const ID_VERSION = '0.5.3';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -117,12 +117,13 @@ async function routeLogin(req, env, c, lang) {
     flow = r.flow;
   }
   if (!flow) return html(messagePage(lang, tr(lang, 'title'), tr(lang, 'error', { code: 'expired' })), 400);
+  // Kein stilles Weiterleiten (Entscheidung des Inhabers): Mit Sitzung bietet die Seite „Weiter als …“ und alle anderen Wege an.
   const s = await session(req, env, c);
-  if (s && url.searchParams.get('prompt') !== 'login') return redirect(await finish(req, env, c, flow, s.acc));
+  const current = s ? { name: await acct(env, s.acc).userName(), csrf: await csrfFor(c, s) } : null;
   const providers = Object.values(c.providers);
   const err = url.searchParams.get('e');
   const msg = err === 'login_in_use' ? tr(lang, 'errLoginInUse') : err === 'rate' ? tr(lang, 'errRate') : err ? tr(lang, 'error', { code: err }) : '';
-  return html(loginPage(lang, { providers, flow: await packFlow(c, flow), error: msg }));
+  return html(loginPage(lang, { providers, flow: await packFlow(c, flow), error: msg, current }));
 }
 
 async function routeStart(req, env, c, name) {
@@ -393,6 +394,15 @@ export function createIdWorker({ fetchImpl } = {}) {
       }
       try {
         if (p === '/' || p === '/login') return await routeLogin(req, env, c, lang);
+        if (p === '/login/continue' && req.method === 'POST') {
+          // „Weiter als …“: mit der bestehenden Sitzung abschließen. CSRF-Feld wie auf der Kontoseite.
+          const s = await session(req, env, c);
+          const form = await req.formData();
+          const flow = await unpackFlow(c, String(form.get('f') || ''));
+          if (!flow) return html(messagePage(lang, tr(lang, 'title'), tr(lang, 'error', { code: 'expired' })), 400);
+          if (!s || !safeEqual(String(form.get('csrf') || ''), await csrfFor(c, s))) return redirect(`/login?f=${encodeURIComponent(await packFlow(c, flow))}`);
+          return redirect(await finish(req, env, c, flow, s.acc));
+        }
         if (p === '/setup/github') {
           // Nur das Formular an GitHub; die CSP erlaubt dafür form-action github.com.
           return html(githubSetupPage(lang, { origin: url.origin, state: randomId(16) }), 200, { 'content-security-policy': CSP.replace("form-action 'self'", "form-action https://github.com") });

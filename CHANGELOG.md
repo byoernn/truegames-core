@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.3 – 22.12.2026
+
+- `truegames-id`: Die Anmeldeseite leitet bei bestehender Sitzung nicht mehr still weiter (Entscheidung des Inhabers). Sie zeigt oben „Weiter als {Benutzername}“ und darunter alle anderen Wege, auch „Neues Konto mit Passkey“. „Weiter“ ist ein Formular mit CSRF-Feld (`POST /login/continue`).
+
 ## 0.5.2 – 22.12.2026
 
 - Client: `auth.login()` erkennt die Android-WebView (`; wv)` oder Marke `TrueGames/` im User-Agent) und setzt dann `app=1`. truegames-id springt dann per App-Link zurück in die TrueGames-App. Vorher landete das Spiel nach der Anmeldung im Browser-Tab, und die Anmeldung galt dort statt in der App. Neu exportiert: `inAppWebView()`.

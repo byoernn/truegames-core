@@ -137,5 +137,5 @@ test('Gate: höchstens 5 neue Spontan-Partien pro Adresse und Stunde', async () 
 
 test('Health nennt die Versionen', async () => {
   const h = await (await fetch(`${base}/api/v1/health`)).json();
-  assert.deepEqual(h, { ok: true, core: '0.5.2', plugin: '1.0.0' });
+  assert.deepEqual(h, { ok: true, core: '0.5.3', plugin: '1.0.0' });
 });

@@ -649,6 +649,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E17 | 22.12.2026 | Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung | Partien liegen normalerweise nicht lange offen; kein Auslagern nötig | Keine Frist für Angemeldete mit Auslagern |
 | E18 | 22.12.2026 | GitHub-Anmeldung über eine GitHub App aus einem Manifest (`/setup/github`) | Der Inhaber legt die App mit einem Klick an; Zugangsdaten holt die Session über die Manifest-Umwandlung | OAuth App von Hand anlegen |
 | E19 | 22.12.2026 | `truegames-id` speichert einen optionalen Benutzernamen und gibt ihn allen Spielen des Kontos | Bequem über alle Spiele; die Person wählt den Namen selbst. Mit Namen können Spiele Pseudonyme verknüpfen, das ist bewusst in Kauf genommen | Name pro Spiel |
+| E20 | 22.12.2026 | Anmeldeseite ohne stilles Weiterleiten: mit Sitzung „Weiter als …“ plus alle Wege | Die Person wählt bei jeder Anmeldung selbst; ein anderes Konto bleibt erreichbar | Mit Sitzung direkt zurück zum Spiel |
 
 ## 10. Qualitätsanforderungen
 
