@@ -8,7 +8,7 @@ export const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img
 export function page(lang, title, body, { script = false } = {}) {
   return `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>${esc(title)}</title><link rel="stylesheet" href="/id.css"></head>
+<meta name="referrer" content="same-origin"><title>${esc(title)}</title><link rel="stylesheet" href="/id.css"></head>
 <body><main>${body}
 <footer><a href="/datenschutz">${esc(tr(lang, 'privacy'))}</a></footer></main>${script ? '<script type="module" src="/id.js"></script>' : ''}</body></html>`;
 }

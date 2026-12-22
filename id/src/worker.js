@@ -9,7 +9,7 @@ import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.4.0';
+export const ID_VERSION = '0.4.2';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -28,7 +28,9 @@ const origin = (req) => new URL(req.url).origin;
 const rpId = (req) => new URL(req.url).hostname;
 
 // ---------- Antworten ----------
-const SEC = { 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'cross-origin-opener-policy': 'same-origin' };
+// same-origin statt no-referrer: Bei no-referrer senden Browser bei Formularen „Origin: null“, und die Origin-Prüfung scheitert.
+// Fremde Seiten erhalten weiterhin keinen Referrer.
+const SEC = { 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'cache-control': 'no-store', 'cross-origin-opener-policy': 'same-origin' };
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', ...SEC, ...extra } });
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...SEC, ...extra } });
 function redirect(to, cookies = []) {

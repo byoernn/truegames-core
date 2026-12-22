@@ -17,7 +17,9 @@ Stand: 22.12.2026
 - [ ] Google-Test mit der Search Console: Wird `truegames-id.byoernn.workers.dev` als autorisierte Domain akzeptiert? GitHub, Discord und Microsoft gehen laut Doku (Recherche in `architektur.md`, 8.1). Den Test macht der Inhaber im eigenen Google-Konto, sobald `truegames-id` läuft.
 - [ ] Fingerprint von `io.github.byoernn.truegames` für `assetlinks.json` eintragen, sobald die App in der Play Console liegt (Play App Signing).
 - [ ] Format-Dateien `truegames.progress` im Repo `truegames-catalog` sind noch nicht gepusht (wartet auf Freigabe des Inhabers).
-- [ ] `truegames-id` deployen und Secrets setzen (Inhaber, docs/betrieb.md). Danach Google-Test mit der Search Console.
+- [x] `truegames-id` deployt und Secrets gesetzt (22.12.2026, Wrangler mit API-Token). Zum Start nur Passkeys.
+- [ ] Anbieter GitHub, Discord, Microsoft, Google einrichten (Inhaber, docs/betrieb.md, Kapitel 2). Danach Google-Test mit der Search Console.
+- [ ] `truegames-id` deployt nicht automatisch. Neue Versionen deployt eine Session mit `npx wrangler deploy --config id/wrangler.toml`, oder der Inhaber verbindet den Worker mit Workers Builds.
 - [ ] Konto löschen: Laufende Partien zeigen den Sitz noch nicht als aufgegeben. Das Spiel merkt das Löschen erst beim Verlängern des Tokens.
 - [ ] Partien nur mit Angemeldeten: Sicherheitsfrist 180 Tage ohne Zug, bis das Auslagern (M5) fertig ist. Entscheidung des Inhabers offen.
 - [ ] Passkey-Attestation wird nicht geprüft (Attestation „none“). Das reicht für Anmeldungen.

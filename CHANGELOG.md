@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.2 – 22.12.2026
+
+- `truegames-id`: Referrer-Policy `same-origin` statt `no-referrer`. Mit `no-referrer` sendeten Browser bei Formularen „Origin: null“; Kontoseite und Geräte-Code scheiterten mit `bad_origin`. Gefunden beim ersten Live-Test.
+- `truegames-id` läuft seit 22.12.2026 unter `https://truegames-id.byoernn.workers.dev` (Deploy mit Wrangler, Secrets gesetzt).
+
 ## 0.4.1 – 22.12.2026
 
 - `claim` braucht nur noch den Sitz-Schlüssel und bindet alle Sitze mit diesem Schlüssel. `RemoteRoom.claimAll()` sendet nur, wenn ein eigener Sitz noch nicht an das Konto gebunden ist.

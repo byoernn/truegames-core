@@ -1,6 +1,6 @@
 # TrueGames CoreService – Architektur
 
-Stand: 22.12.2026 · Status: v0.4.0 (M3a mit `truegames-id`) umgesetzt, `truegames-id` noch nicht deployt · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: v0.4.2 (M3a mit `truegames-id`) umgesetzt, `truegames-id` live · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md).
 
