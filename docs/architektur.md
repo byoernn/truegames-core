@@ -160,7 +160,9 @@ Wenn ein Einladen-Sitz dabei ist und die Person nicht angemeldet ist, startet `c
 | --- | --- |
 | Anmeldeseite `/login` | Zeigt die Anbieter und „Mit Passkey anmelden“. Startet OAuth oder WebAuthn. |
 | Rückruf `/cb/:anbieter` | Nimmt die Antwort des Anbieters an, ermittelt das Konto, erzeugt einen Einmal-Code. |
-| Geräte-Code `/code` | Anmeldung auf einem zweiten Gerät mit einem 8-stelligen Code, für WebViews ohne Login-Anbieter. |
+| Geräte-Code `/code` | Anmeldung über einen anderen Browser mit einem 8-stelligen Code, Rückfall für WebViews. |
+| App-Rücksprung `/app/callback` | Verifizierter App-Link für die TrueGames-App (6.2, Weg A). |
+| `/.well-known/assetlinks.json` | Verknüpft `truegames-id` mit der TrueGames-App für App-Links und Passkeys. |
 | Kontoseite `/konto` | Verknüpfte Anmeldungen und Passkeys anzeigen, hinzufügen, entfernen, Konto löschen. |
 | `Account` (DO) | Ein Objekt pro Konto: Login-Hashes, Passkeys, Zeitpunkte. |
 | `LoginIndex` (DO) | Ein Objekt pro Login-Hash: Verweis auf das Konto. |
@@ -182,15 +184,33 @@ Wenn ein Einladen-Sitz dabei ist und die Person nicht angemeldet ist, startet `c
 
 Jedes Spiel sieht pro Person ein anderes `pid`. Spiele können Personen also nicht über Spiele hinweg verknüpfen.
 
-### 6.2 Anmelden in einer WebView (Geräte-Code)
+### 6.2 Anmelden in der TrueGames-App
 
-Google und Microsoft sperren die Anmeldung in eingebetteten WebViews. Darum gibt es einen zweiten Weg:
+Google und Microsoft sperren die Anmeldung in eingebetteten WebViews. Der Player der TrueGames-App öffnet Hosts außerhalb von `web.allowedHosts` schon heute in einem Custom Tab. Darauf baut Weg A auf. Weg A und B brauchen Änderungen in der App, die noch nicht gebaut sind.
+
+**Weg A: Custom Tab mit Rücksprung (Hauptweg, alle Anbieter)**
+
+1. Das Spiel navigiert zu `truegames-id/login?client=…&state=…&challenge=…&app=1`. Der Player öffnet die Seite im Custom Tab, weil der Host nicht in `web.allowedHosts` steht.
+2. Die Anmeldung läuft im echten Browser. Google und Microsoft erlauben das.
+3. Wenn `app=1` gesetzt ist, leitet `truegames-id` am Ende zu `https://<truegames-id-host>/app/callback?client=…&code=…&state=…` weiter. Das ist ein verifizierter App-Link.
+4. Die TrueGames-App fängt den Link ab und schließt den Tab. Sie lädt im Player `https://<spiel-host>/#/anmeldung?code=…&state=…`, nur auf der Origin des Eintrags.
+5. Das Spiel löst den Code mit PKCE ein, wie in 6.1 ab Schritt 7.
+
+Dafür liefert `truegames-id` die Datei `/.well-known/assetlinks.json` aus. Sie nennt die Paketnamen `io.github.byoernn.truegames` und `io.github.byoernn.truegames.github` mit den Zertifikats-Fingerprints (Play-Signatur und GitHub-Version) und die Berechtigungen `delegate_permission/common.handle_all_urls` und `delegate_permission/common.get_login_creds`. Wenn `/app/callback` ohne App im Browser öffnet, zeigt die Seite einen Link zurück ins Spiel.
+
+**Weg B: Passkey in der WebView (Ergänzung)**
+
+- Die App schaltet `WebSettingsCompat.setWebAuthenticationSupport(…, WEB_AUTHENTICATION_SUPPORT_FOR_APP)` ein, wenn das Gerät `WebViewFeature.WEB_AUTHENTICATION` unterstützt. WebAuthn läuft dann über den Credential Manager.
+- Dieselbe `assetlinks.json` ordnet die Passkeys `truegames-id` zu.
+- Weg B deckt nur Passkeys ab.
+
+**Rückfall: Geräte-Code**
 
 1. Die Seite fragt `POST /api/v1/auth/device` an und zeigt einen 8-stelligen Code, zum Beispiel `KQ7M-2XHD`.
 2. Die Person öffnet `truegames-id/code` in einem normalen Browser, auf demselben oder einem anderen Gerät, meldet sich an und gibt den Code ein.
-3. Die Seite fragt alle 3 s nach, höchstens 10 Minuten lang. Danach erhält sie das Sitzungs-Token wie in Schritt 9.
+3. Die Seite fragt alle 3 s nach, höchstens 10 Minuten lang. Danach erhält sie das Sitzungs-Token wie in 6.1, Schritt 9.
 
-Passkeys funktionieren in der Android-WebView nur, wenn die App das freischaltet (prüfen mit der TrueGames-App).
+Der Geräte-Code braucht keine App-Änderung.
 
 ### 6.3 Partie anlegen und beitreten
 
@@ -533,7 +553,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E8 | 22.12.2026 | Eigener Anmeldedienst auf einem Worker | Kostenlos, keine Server-Wartung | Keycloak (braucht einen dauerhaft laufenden Java-Server, nicht kostenlos zu betreiben) |
 | E9 | 22.12.2026 | Passkey, Google, Microsoft, Discord, GitHub | Kostenlos; Passkey funktioniert ohne Konto bei einem Anbieter | Facebook (Unternehmensprüfung), BundID (nur Verwaltung, echte Identität) |
 | E10 | 22.12.2026 | Pseudonym `pid` pro Spiel | Spiele können Personen nicht über Spiele hinweg verknüpfen | Eine Konto-ID für alle Spiele |
-| E11 | 22.12.2026 | Geräte-Code als zweiter Anmeldeweg | Google und Microsoft sperren die Anmeldung in WebViews | Anmeldung nur in der Seite |
+| E11 | 22.12.2026 | In der TrueGames-App: Custom Tab mit App-Link, dazu Passkey in der WebView, Geräte-Code als Rückfall | Google und Microsoft sperren die Anmeldung in WebViews | Anmeldung nur in der WebView |
 | E12 | 22.12.2026 | Deutsch und Englisch ab Version 1, Server sendet nur Codes | Wunsch des Inhabers; gemischte Sprachen in einer Partie | Erst Deutsch, Englisch später |
 | E13 | 22.12.2026 | Vorerst keine eigene Domain | Kostenlos; `workers.dev` gibt jedem Worker einen eigenen Host | Eigene Domain (rund 10 USD im Jahr) |
 | E14 | 22.12.2026 | Dokumentation nach arc42 auf Deutsch mit Schreibregeln nach STE100 | Gleiches Format für alle Repos | STE100 auf Englisch |
@@ -546,7 +566,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | Dieselbe Partie lokal und online | Gleiche Zustände nach gleichen Zügen | Gemeinsame Testfolge gegen `LocalRoom` und `RemoteRoom` (Vitest) |
 | Verbindung bricht während eines Zugs ab | Kein Zug geht verloren, keiner doppelt | Vitest mit Workers-Pool (Miniflare) |
 | Person wechselt das Gerät | Nach der Anmeldung zeigt „Meine Partien“ alle Partien | Vitest, Playwright |
-| Anmeldung in der WebView | Geräte-Code führt zum Token | Playwright mit WebView-User-Agent |
+| Anmeldung in der TrueGames-App | App-Link und Geräte-Code führen zum Token | Playwright mit WebView-User-Agent |
 | Fremder kennt den Code einer laufenden Partie | Er kann zusehen, aber nicht ziehen | Vitest |
 | 100 Partien gleichzeitig | Unter den Free-Limits | Rechnung in Kapitel 7, Lasttest lokal |
 | Kein Fremd-Host | Spiel lädt nur vom eigenen Host | Playwright-Netzwerkprüfung |
@@ -558,7 +578,8 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | Risiko | Folge | Gegenmaßnahme |
 | --- | --- | --- |
 | Login-Anbieter verlangen für `workers.dev`-Hosts eine Domain-Prüfung (prüfen) | Anmeldung über diesen Anbieter nicht möglich | Passkey funktioniert immer. Sonst eigene Domain. |
-| Google und Microsoft sperren WebViews | Anmeldung in der TrueGames-App scheitert | Geräte-Code (6.2). Mit der TrueGames-Session klären, ob die App Custom Tabs oder Passkeys freischaltet. |
+| Google und Microsoft sperren WebViews | Anmeldung in der TrueGames-App scheitert | Custom Tab mit App-Link (6.2, Weg A), Passkey in der WebView (Weg B), Geräte-Code als Rückfall. App-Änderung nötig, wartet auf Freigabe. |
+| Host von `truegames-id` ändert sich später (eigene Domain) | App-Links und Passkeys hängen am Host | Host vor dem ersten Release festlegen. Passkeys müssten sonst neu angelegt werden. |
 | Personen verlieren alle Anmeldungen | Konto und Sitze sind verloren | Auf der Kontoseite zu einer zweiten Anmeldung raten. Partien laufen ohne den Sitz weiter. |
 | Free-Limits erreicht | Online fällt bis 00:00 UTC aus | Begrenzungen im Gate, Hinweis im Spiel, lokal geht immer |
 | Anbieter ändern Bedingungen | Ein Login fällt weg | Mehrere Anbieter und Passkey |
@@ -590,6 +611,8 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | `pid` | Pseudonym einer Person in einem Spiel |
 | Sitzungs-Token | Signierter Nachweis der Anmeldung in einem Spiel, 30 Tage gültig |
 | Geräte-Code | 8 Zeichen zur Anmeldung über einen anderen Browser |
+| App-Link | Verifizierter Link, den die TrueGames-App statt des Browsers öffnet |
+| Custom Tab | Browser-Fenster von Chrome innerhalb einer App |
 | `seq` | Fortlaufende Zugnummer einer Partie |
 | Auslagern | Server löscht eine ruhende Partie; der Stand liegt nur noch beim Gastgeber |
 | Prüfsumme | HMAC über den Stand einer Partie, zum Wiederherstellen |

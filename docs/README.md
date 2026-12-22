@@ -12,5 +12,6 @@ Stand: 22.12.2026
 
 - [ ] Apple als Login-Anbieter: kostet 99 USD im Jahr für das Apple Developer Program. Jetzt, später oder nie?
 - [ ] Prüfen, ob Google, Microsoft, Discord und GitHub OAuth-Rücksprünge auf `workers.dev`-Hosts ohne Domain-Prüfung erlauben.
-- [ ] Mit der TrueGames-App klären: Kann die WebView Passkeys nutzen oder die Anmeldung in einem Custom Tab öffnen? Sonst gilt der Geräte-Code.
+- [ ] Host von `truegames-id` endgültig festlegen. Die App braucht ihn für App-Links. Vorschlag: `truegames-id.<konto>.workers.dev`, solange es keine eigene Domain gibt.
+- [ ] App-Änderungen für die Anmeldung (Custom Tab mit App-Link, Passkey in der WebView) freigeben. Die TrueGames-App-Session baut sie erst nach Freigabe.
 - [ ] Format-Dateien `truegames.progress` im Repo `truegames-catalog` sind noch nicht gepusht (wartet auf Freigabe des Inhabers).
