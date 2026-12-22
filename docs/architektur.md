@@ -1,0 +1,597 @@
+# TrueGames CoreService – Architektur
+
+Stand: 22.12.2026 · Status: Entwurf · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+
+Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [spiele/kaesekaestchen.md](spiele/kaesekaestchen.md).
+
+## 1. Einführung und Ziele
+
+### Aufgabe
+
+Der CoreService ist ein wiederverwendbarer Kern für Online-Partien unter Freunden. Jedes Spiel betreibt eine eigene Instanz: Kern plus spielspezifisches Plugin, eigener Worker, eigene Subdomain, auf dem Cloudflare-Konto des Inhabers. Der Kern erledigt Partien, Sitze, Zugbetrieb, Verbindungen, Speichern, Aufräumen und Schutz. Das Spiel liefert nur ein Plugin mit seinen Regeln.
+
+Der Anmeldedienst `truegames-id` bindet Online-Partien an eine Person statt an einen Link. Er speichert keine Namen und keine E-Mail-Adressen.
+
+Lokale Partien laufen ohne Server und ohne Anmeldung.
+
+### Qualitätsziele
+
+| Priorität | Ziel | Bedeutung |
+| --- | --- | --- |
+| 1 | Sicher ab 13 | Kein freier Chat, kurze gefilterte Namen, keine Suche nach Fremden |
+| 2 | Datensparsam | Kein Tracking, keine Fremd-Hosts, keine Namen oder E-Mails im Konto |
+| 3 | Kostenlos betreibbar | Alles läuft im Free-Plan von Cloudflare Workers |
+| 4 | Ein Weg für alles | Lokale und Online-Partien nutzen dieselbe Schnittstelle |
+| 5 | Unabhängig | Läuft im normalen Browser und in der TrueGames-WebView, ohne die TrueGames-App vorauszusetzen |
+
+### Beteiligte
+
+| Rolle | Erwartung |
+| --- | --- |
+| Inhaber | Betreibt alle Instanzen kostenlos, entscheidet über Repos, Deploys und Cloudflare-Änderungen |
+| Spielende ab 13 | Spielen mit Freunden per Link oder Code, auf jedem Gerät, ohne Werbung und Tracking |
+| Spiele-Entwicklung | Schreibt nur ein Plugin, kein Server-Code |
+| TrueGames-App | Zeigt Web-Spiele in der WebView und liest optional `truegames.progress` |
+
+## 2. Randbedingungen
+
+### Technisch
+
+- Cloudflare Workers Free-Plan: Workers, statische Assets, Durable Objects (DO) nur mit SQLite-Speicher. Limits in Kapitel 7.
+- Läuft in aktuellen Browsern und in der Android-WebView der TrueGames-App.
+- Keine Fremd-Hosts zur Laufzeit. Schriften liegen als WOFF2 im Spiel. Ausnahme: die Seiten der Login-Anbieter während der Anmeldung.
+- Kein npm-Paket, keine Laufzeit-Abhängigkeiten im Kern.
+
+### Organisatorisch
+
+- Repos: `truegames-core` (Kern und `truegames-id`), ein Repo pro Spiel, zum Beispiel `kaesekaestchen`.
+- Repos anlegen, committen, pushen und Cloudflare ändern nur auf ausdrückliche Anweisung des Inhabers.
+- Versionen des Kerns als Git-Tags nach SemVer (`v0.1.0`).
+
+### Konventionen
+
+- Dokumentation nach arc42, Deutsch, Schreibregeln in [schreibregeln.md](schreibregeln.md).
+- Alle sichtbaren Texte auf Deutsch und Englisch ab Version 1.
+
+## 3. Kontextabgrenzung
+
+```
+ Person ── Browser / TrueGames-WebView
+              │  Seite (Assets), /api/v1, WebSocket
+              ▼
+   ┌────────────────────────┐   Service Binding   ┌─────────────────┐
+   │ Spiel-Worker            │ ──────────────────▶ │  truegames-id   │ ──▶ Google, Microsoft,
+   │ (Kern + Plugin)         │                     │  (Anmeldung)    │     Discord, GitHub (OAuth)
+   │ GameRoom-DOs, Gate-DO   │                     │  Account-DOs    │     Passkey (WebAuthn)
+   └────────────────────────┘                     └─────────────────┘
+              ▲
+  TrueGames-Katalog (Eintrag, erlaubte Hosts) · TrueGames-App (liest truegames.progress)
+```
+
+| Nachbar | Schnittstelle | Richtung |
+| --- | --- | --- |
+| Browser, WebView | HTTPS, WebSocket | Person → Spiel-Worker |
+| `truegames-id` | Browser-Weiterleitung zur Anmeldung; Service Binding zum Einlösen von Codes | Spiel-Worker → `truegames-id` |
+| Login-Anbieter | OpenID Connect oder OAuth 2.0; WebAuthn für Passkeys | `truegames-id` → Anbieter |
+| TrueGames-Katalog | JSON-Eintrag mit `web.allowedHosts` | nur Daten |
+| TrueGames-App | liest `localStorage['truegames.progress']` | App → Spiel (nur lesen) |
+
+Nicht Teil des Systems: Zufallsgegner, Ranglisten, Freundeslisten, Push-Benachrichtigungen, Echtzeit-Spiele (nur vorgesehen).
+
+## 4. Lösungsstrategie
+
+| Ziel | Lösung |
+| --- | --- |
+| Kostenlos | Eine Partie ist ein DO. Der Partie-Code ist der Name des DO. Keine D1-Datenbank. WebSocket-Hibernation. Höchstens 2 geschriebene Zeilen pro Zug. |
+| Ein Weg für alles | Die Client-Bibliothek hat zwei Transporte mit derselben Schnittstelle: `LocalRoom` im Browser, `RemoteRoom` über WebSocket. |
+| Spiele ohne Server-Code | Plugin-Schnittstelle mit reinen Funktionen. Der Kern kennt keine Spielregeln. |
+| Server entscheidet | Der Server prüft jeden Zug mit dem Plugin. KI-Züge rechnet online das DO. |
+| Partien an Personen binden | Anmeldung über `truegames-id` mit Login-Anbietern oder Passkey. Jedes Spiel bekommt pro Person ein eigenes Pseudonym. |
+| Datensparsam | Kein Name, keine E-Mail im Konto. Hash-Routen, damit Codes nicht in Server-Logs landen. Kein Tracking. |
+
+## 5. Bausteinsicht
+
+### Ebene 1
+
+| Baustein | Repo | Aufgabe |
+| --- | --- | --- |
+| Spiel-Worker | Spiel-Repo, aus `createGameWorker` des Kerns | Liefert die Seite als Assets, betreibt `/api/v1/*`, leitet an DOs weiter, setzt Sicherheits-Header |
+| `GameRoom` (DO) | Kern, mit Plugin parametriert | Eine Instanz pro Partie: Lobby, Sitze, Zugbetrieb, KI-Züge, Rückgängig, Speichern, Prüfsummen, Alarme, WebSockets |
+| `Gate` (DO) | Kern | Eine Instanz pro Spiel: Begrenzungen pro Adress-Hash, anonyme Tageszähler, Verzeichnis der Partien und Pseudonyme |
+| Plugin | Spiel-Repo | Optionen, Startzustand, Zug prüfen und ausführen, Ende, Sicht pro Person, KI |
+| Client-Bibliothek | Kern (`truegames-core/client`) | `createRoom`, `LocalRoom`, `RemoteRoom`, Anmeldung, Token-Ablage |
+| `truegames-id` | Kern-Repo, eigener Worker | Anmeldung, Konten, Pseudonyme pro Spiel |
+
+### Plugin-Schnittstelle (API 1)
+
+Ein Plugin ist ein ES-Modul ohne Cloudflare-Abhängigkeiten. Alle Funktionen sind rein und synchron. Zustände sind JSON-serialisierbar. Zufall kommt nur aus dem übergebenen Generator.
+
+```js
+export default {
+  id: 'kaesekaestchen',
+  version: '1.0.0',            // Regelversion, muss zum Client passen
+  api: 1,                      // Plugin-API des Kerns
+  mode: 'turn',                // 'turn' | 'realtime' (reserviert)
+  players: { min: 2, max: 12 },
+
+  options(raw, { playerCount }) { return normalized },          // wirft PluginError
+  setup({ options, seats, rng }) { return state },
+  activeSeats(state) { return [seat] },                         // Liste: später gleichzeitige Züge möglich
+  move(state, seat, move, { rng }) { return { state, events } | { error: 'edge_taken' } },
+  undo(state, history) { return state },                        // optional, für die Option Rückgängig
+  removeSeat(state, seat) { return state },                     // Aufgeben
+  result(state) { return null | { ranking: [[seat]], scores: {}, reason } },
+  view(state, seat) { return publicState },                     // Standard: alles
+
+  ai: { levels: 4, choose(state, seat, level, { budgetMs, rng }) { return move } },
+
+  timeoutMove: undefined,      // für Spiele mit Zeitlimit, in API 1 ungenutzt
+  score: undefined,            // für Ranglisten
+  realtime: undefined,         // { tickHz, authority: 'host', onInput, reconcile }
+};
+```
+
+Der Kern erledigt: Sitze mit den Typen Hier, KI und Einladen, Farben, Gastgeber, Start, die fortlaufende Zugnummer `seq`, KI-Züge, Aufgeben und Markieren als aufgegeben, Rückgängig, Speichern nach jedem Zug, `view` pro Person, Ende, Auslagern, Wiederherstellen und Löschen. Wenn das Plugin eine Ausnahme wirft, lehnt der Kern den Zug ab.
+
+Echtzeit ist nur vorgesehen: `mode: 'realtime'` und die Nachrichten `input` und `sync` sind reserviert. Der Kern lehnt solche Plugins in API 1 ab. Echtzeit-Spiele bekommen später eine neue API-Version.
+
+### Client-Bibliothek
+
+Das Spiel ruft nur `createRoom({ options, seats })` auf. Der Kern wählt den Transport: online, sobald ein Einladen-Sitz dabei ist. Spielfeld, KI-Anbindung und Revanche gibt es dadurch nur einmal.
+
+```js
+const room = await core.createRoom({
+  options: { shape, zugzwang: true },
+  seats: [
+    { kind: 'here', name: 'Anna', color: 0 },
+    { kind: 'ai', level: 3, color: 1 },
+    { kind: 'invite' },
+  ],
+});
+room.on('state', render);
+room.move(0, { e: 17 });       // KI-Sitze ziehen selbst: lokal im Web Worker, online im DO
+```
+
+Wenn ein Einladen-Sitz dabei ist und die Person nicht angemeldet ist, startet `createRoom` zuerst die Anmeldung (Kapitel 6.1).
+
+### `truegames-id`
+
+| Teil | Aufgabe |
+| --- | --- |
+| Anmeldeseite `/login` | Zeigt die Anbieter und „Mit Passkey anmelden“. Startet OAuth oder WebAuthn. |
+| Rückruf `/cb/:anbieter` | Nimmt die Antwort des Anbieters an, ermittelt das Konto, erzeugt einen Einmal-Code. |
+| Geräte-Code `/code` | Anmeldung auf einem zweiten Gerät mit einem 8-stelligen Code, für WebViews ohne Login-Anbieter. |
+| Kontoseite `/konto` | Verknüpfte Anmeldungen und Passkeys anzeigen, hinzufügen, entfernen, Konto löschen. |
+| `Account` (DO) | Ein Objekt pro Konto: Login-Hashes, Passkeys, Zeitpunkte. |
+| `LoginIndex` (DO) | Ein Objekt pro Login-Hash: Verweis auf das Konto. |
+| `token` (nur Service Binding) | Löst einen Einmal-Code ein und liefert das Pseudonym für das Spiel. |
+
+## 6. Laufzeitsicht
+
+### 6.1 Anmelden
+
+1. Die Person tippt im Spiel „Anmelden“, oder sie legt eine Online-Partie an, oder sie tritt einer bei.
+2. Die Seite erzeugt `state` und ein PKCE-Paar und leitet weiter zu `truegames-id/login?client=kaesekaestchen&state=…&challenge=…`.
+3. Die Person wählt einen Anbieter oder den Passkey.
+4. `truegames-id` erhält vom Anbieter die Nutzer-ID (`sub`) und berechnet `login = HMAC(PEPPER, anbieter + ":" + sub)`. Name und E-Mail fragt `truegames-id` nicht ab.
+5. `LoginIndex(login)` liefert das Konto. Wenn es keines gibt, legt `truegames-id` ein neues Konto mit einer zufälligen ID an.
+6. `truegames-id` leitet zurück zu `https://<spiel-host>/#/anmeldung?code=…&state=…`. Der Code gilt 60 s und nur einmal.
+7. Die Seite schickt Code und PKCE-Verifier an `POST /api/v1/auth/exchange`.
+8. Der Spiel-Worker löst den Code über das Service Binding ein. `truegames-id` liefert `pid = HMAC(PID_SECRET, konto + ":" + spiel)`.
+9. Der Spiel-Worker gibt ein Sitzungs-Token zurück: `pid`, Ablauf nach 30 Tagen, signiert mit HMAC-SHA-256. Die Seite legt es in `localStorage` ab.
+
+Jedes Spiel sieht pro Person ein anderes `pid`. Spiele können Personen also nicht über Spiele hinweg verknüpfen.
+
+### 6.2 Anmelden in einer WebView (Geräte-Code)
+
+Google und Microsoft sperren die Anmeldung in eingebetteten WebViews. Darum gibt es einen zweiten Weg:
+
+1. Die Seite fragt `POST /api/v1/auth/device` an und zeigt einen 8-stelligen Code, zum Beispiel `KQ7M-2XHD`.
+2. Die Person öffnet `truegames-id/code` in einem normalen Browser, auf demselben oder einem anderen Gerät, meldet sich an und gibt den Code ein.
+3. Die Seite fragt alle 3 s nach, höchstens 10 Minuten lang. Danach erhält sie das Sitzungs-Token wie in Schritt 9.
+
+Passkeys funktionieren in der Android-WebView nur, wenn die App das freischaltet (prüfen mit der TrueGames-App).
+
+### 6.3 Partie anlegen und beitreten
+
+1. Die angemeldete Person stellt mindestens einen Sitz auf „Einladen“ und tippt „Los geht's“.
+2. Die Seite sendet `POST /api/v1/games` mit Optionen und Sitzen. Das Token steht im Header `Authorization`.
+3. Der Worker würfelt einen 6-stelligen Code, höchstens 5 Versuche, und legt `GameRoom(code)` an. Das Gate zählt die Anlage.
+4. Die Antwort enthält den Code. Die Lobby zeigt Code, Link und QR-Code.
+5. Eine eingeladene Person öffnet den Link. Wenn sie nicht angemeldet ist, meldet sie sich an (6.1). Danach nimmt sie einen freien Sitz, tippt einen Namen und wählt eine Farbe.
+6. Der Gastgeber startet. Leere Sitze werden KI.
+
+### 6.4 Zug
+
+1. Die Seite zeigt den eigenen Strich sofort und sendet `move` mit `seq`.
+2. `GameRoom` prüft `seq` und den Sitz und ruft `plugin.move` auf.
+3. `GameRoom` schreibt 2 Zeilen (`moves`, `game`) und sendet `moved` an alle Verbindungen.
+4. Wenn danach ein KI-Sitz dran ist, rechnet `GameRoom` den KI-Zug mit `plugin.ai.choose` und verfährt ebenso.
+5. Der Gastgeber erhält zusätzlich `checkpoint` mit der Prüfsumme.
+
+### 6.5 Verbindung und Wiedereinstieg
+
+1. Wenn die Verbindung abbricht, verbindet sich das Gerät nach 0,5 s neu. Die Wartezeit verdoppelt sich bis 15 s, mit Zufallsanteil.
+2. Das Gerät sendet `hello` mit Token und `lastSeq`. `GameRoom` liefert fehlende Züge mit `missed`.
+3. Auf einem anderen Gerät meldet sich die Person an. „Meine Partien“ holt die Liste mit `GET /api/v1/me/games`.
+
+### 6.6 Auslagern und Wiederherstellen
+
+Laufende Partien haben keine Frist. Damit der Speicher nie voll läuft, kann der Server lange ruhende Partien auslagern:
+
+1. Nach jedem Zug erhält der Gastgeber `checkpoint`: HMAC-SHA-256 über Code, Zugnummer und Stand. Sein Gerät speichert Stand, Zugliste und Prüfsumme.
+2. Jede Partie meldet sich höchstens einmal am Tag beim Gate: letzte Aktivität, ungefähre Größe.
+3. Wenn der gemeldete Speicher 80 % von 5 GB erreicht, lagert das Gate die am längsten ruhenden Partien aus, die mindestens 90 Tage ohne Zug sind. `GameRoom` löscht dann seinen Speicher. Das Gate merkt sich den Code als „ausgelagert“.
+4. Wenn jemand die Partie öffnet, zeigt das Spiel „Partie liegt beim Gastgeber“. Der Gastgeber tippt „Wiederherstellen“. Sein Gerät lädt den Stand hoch. Der Server prüft die Prüfsumme und legt die Partie unter demselben Code wieder an.
+
+Eine Partie belegt wenige KB. Das Auslagern ist ein Notfallweg, der voraussichtlich nie läuft.
+
+### 6.7 Lebenslauf einer Partie
+
+| Zustand | Bedeutung | Ende des Zustands |
+| --- | --- | --- |
+| Lobby | Beitritte möglich | Start durch Gastgeber, oder Verfall nach 24 h ohne Start |
+| Läuft | Züge ohne Zeitdruck | Ende nach den Regeln des Spiels |
+| Ruht | Niemand zieht | Keine Frist |
+| Beendet | Ergebnis steht fest | Server löscht nach 7 Tagen |
+| Gelöscht | Gastgeber hat gelöscht, oder Frist abgelaufen | – |
+| Ausgelagert | Stand liegt nur beim Gastgeber | Wiederherstellen |
+
+## 7. Verteilungssicht
+
+### Instanzen
+
+| Worker | Host (vorläufig) | Inhalt |
+| --- | --- | --- |
+| `kaesekaestchen` | `kaesekaestchen.<konto>.workers.dev` | Spiel-Assets, Kern, Plugin, `GameRoom`, `Gate` |
+| `truegames-id` | `truegames-id.<konto>.workers.dev` | Anmeldung, `Account`, `LoginIndex` |
+| weitere Spiele | `<spiel>.<konto>.workers.dev` | je ein eigener Worker |
+
+Jeder Worker bekommt unter `workers.dev` kostenlos eine eigene Subdomain. Eine eigene Domain kostet Geld (bei Cloudflare für .com rund 10 USD im Jahr). Laut Katalog-README ist ein eigener Host pro Spiel Pflicht für die Freigabe. Die `workers.dev`-Subdomain erfüllt das vorläufig.
+
+### Konfiguration eines Spiels
+
+```toml
+# wrangler.toml
+name = "kaesekaestchen"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "GameRoom"
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[services]]
+binding = "ID"
+service = "truegames-id"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom", "Gate"]
+```
+
+```js
+// src/worker.js
+import { createGameWorker, createGameRoom, Gate } from 'truegames-core/server';
+import plugin from './plugin/index.js';
+export class GameRoom extends createGameRoom(plugin) {}
+export { Gate };
+export default createGameWorker({ plugin });
+```
+
+### Geheimnisse
+
+| Worker | Geheimnis | Zweck |
+| --- | --- | --- |
+| Spiel | `SESSION_SECRET` | Sitzungs-Token signieren |
+| Spiel | `CHECKPOINT_SECRET` | Prüfsummen für das Auslagern |
+| `truegames-id` | `PEPPER` | Login-Hashes |
+| `truegames-id` | `PID_SECRET` | Pseudonyme pro Spiel |
+| `truegames-id` | Client-ID und Client-Secret je Anbieter | OAuth |
+
+Geheimnisse setzt nur der Inhaber mit `wrangler secret put`. Sie stehen nie im Repo.
+
+### Build und Deploy
+
+- Vite oder esbuild bündelt nach `dist/`. Der Service Worker cacht alle Assets, `/api/*` nie.
+- Deploy über Cloudflare Workers Builds aus GitHub mit `npx wrangler deploy`, wie bei der Wichtel-App.
+- Das Spiel bindet eine feste Kernversion ein: `"truegames-core": "github:byoernn/truegames-core#v0.1.0"`.
+- Achtung: Rollout und Cloudflare-Änderungen nur auf ausdrückliche Anweisung des Inhabers.
+
+### Repo `truegames-core`
+
+```
+src/server/   createGameWorker, createGameRoom, Gate, Routen, Protokoll, Sitzungs-Token
+src/client/   createRoom, LocalRoom, RemoteRoom, Anmeldung, Token-Ablage
+src/i18n/     Texte des Kerns (de.json, en.json)
+src/shared/   Nachrichtenschemas, Namensprüfung mit Sperrliste, Reaktionen
+id/           Worker truegames-id: Anmeldeseite, Anbieter, Passkeys, Account, LoginIndex
+testkit/      Konformitätstests für Plugins, gemeinsame Tests für beide Transporte, Fake-Uhr
+examples/     Mini-Plugin (Zahlenraten) als Referenz
+docs/         diese Dokumentation
+test/         Tests des Kerns
+```
+
+### Limits im Free-Plan
+
+Alle Werte am 22.12.2026 in der Cloudflare-Dokumentation geprüft.
+
+| Limit (Workers Free) | Wert |
+| --- | --- |
+| Durable Objects | verfügbar, nur mit SQLite-Speicher |
+| DO-Anfragen | 100.000 pro Tag. Dazu zählen HTTP-Anfragen, Alarme und eingehende WebSocket-Nachrichten im Verhältnis 20:1. Ausgehende Nachrichten und Protokoll-Pings sind frei. |
+| DO-Laufzeit | 13.000 GB-s pro Tag. Objekte, die hibernieren dürfen, zählen nicht. |
+| SQLite-Zeilen | 5 Mio. gelesen und 100.000 geschrieben pro Tag. Jedes `setAlarm()` und jedes Löschen zählt als geschriebene Zeile. |
+| DO-Speicher | 5 GB pro Konto |
+| DO-CPU | 30 s pro eingehender Anfrage oder WebSocket-Nachricht |
+| Überschreitung | Weitere Operationen schlagen fehl. Reset um 00:00 UTC. |
+| Worker-Anfragen | 100.000 pro Tag. Anfragen an statische Assets sind frei und unbegrenzt. |
+| Worker-CPU | 10 ms pro HTTP-Anfrage |
+| Worker | 100 pro Konto, je 64 MiB, 128 MB Speicher, 50 Subrequests pro Anfrage |
+| Assets | 20.000 Dateien pro Version, 25 MiB pro Datei |
+
+Rechnung: Eine Zweierpartie Käsekästchen mit 24 Kästchen hat etwa 60 Züge und braucht rund 200 geschriebene Zeilen, das spätere Löschen eingeschlossen. 100.000 Zeilen reichen also für rund 500 Partien am Tag. Eine Anmeldung schreibt höchstens 3 Zeilen.
+
+Folgen:
+
+- Höchstens 2 Zeilen pro Zug, keine Zusatzindizes.
+- Alarme nur für Lobby-Verfall und Löschen.
+- KI online im DO (30 s CPU), nicht im Worker (10 ms).
+- Partien melden sich nur einmal am Tag beim Gate.
+- Wenn ein Tageslimit erreicht ist, zeigt das Spiel „Online heute ausgelastet, lokal geht immer“.
+
+Quellen, abgerufen am 22.12.2026: [Durable Objects Pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Durable Objects Limits](https://developers.cloudflare.com/durable-objects/platform/limits/), [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/), [Workers Pricing](https://developers.cloudflare.com/workers/platform/pricing/).
+
+## 8. Querschnittliche Konzepte
+
+### 8.1 Identität und Anmeldung
+
+Online spielen setzt eine Anmeldung voraus. Lokal spielt man ohne Anmeldung.
+
+| Anbieter | Version 1 | Kosten | Hinweis |
+| --- | --- | --- | --- |
+| Passkey | ja | keine | Funktioniert ohne Konto bei einem Anbieter, auch für Personen unter 16 ohne eigenes Google-Konto |
+| Google | ja | keine | Nur Scope `openid` |
+| Microsoft | ja | keine | Nur Scope `openid`, privat und Schule/Arbeit |
+| Discord | ja | keine | Verbreitet beim Spielen. Scope `identify` liefert auch den Benutzernamen; `truegames-id` verwirft ihn sofort. |
+| GitHub | ja | keine | Ohne Scope, nur die Nutzer-ID |
+| Apple | Vorschlag: später | 99 USD im Jahr für das Apple Developer Program | Offene Frage |
+| Facebook | nein | keine, aber Unternehmensprüfung bei Meta nötig | – |
+| BundID | nein | – | Nur für Verwaltungsleistungen gedacht. Die Online-Ausweisfunktion braucht ein kostenpflichtiges Berechtigungszertifikat und liefert die echte Identität. Das widerspricht der Datensparsamkeit. |
+
+Regeln:
+
+- Ein Konto kann mehrere Anmeldungen haben, zum Beispiel Google und einen Passkey. Wer alle Anmeldungen verliert, verliert das Konto. Es gibt keine Wiederherstellung per E-Mail, denn es gibt keine E-Mail.
+- Das Konto speichert: Konto-ID (Zufall), Login-Hashes, öffentliche Schlüssel der Passkeys, Erstellt- und Zuletzt-benutzt-Datum. Sonst nichts.
+- Spiele kennen nur ihr `pid`. Sitze in einer Partie speichern `pid`, nicht die Konto-ID.
+- Das Sitzungs-Token gilt 30 Tage. Bei jedem `hello` verlängert der Worker es, wenn das Konto noch besteht. Der Worker fragt das höchstens einmal am Tag pro `pid` bei `truegames-id` nach.
+- „Konto löschen“ löscht `Account` und alle `LoginIndex`-Einträge. Laufende Partien zeigen den Sitz danach als aufgegeben.
+- „Abmelden“ löscht das Token auf dem Gerät.
+
+### 8.2 Sprachen
+
+- Alle Texte liegen in Katalogen pro Sprache (`src/i18n/de.json`, `src/i18n/en.json`) mit festen Schlüsseln, zum Beispiel `game.pass`, `error.not_your_turn`. Im Code steht kein sichtbarer Text.
+- Mehrzahl und Platzhalter laufen über `Intl.PluralRules` und benannte Platzhalter (`{count} Kästchen`). `Intl` formatiert Zahlen und Datumsangaben.
+- Sprache: zuerst die Einstellung im Spiel, sonst `navigator.languages`, sonst Deutsch. Ein Wechsel wirkt sofort.
+- Der Server sendet nie Text, nur Codes: Fehlercodes, Reaktions-IDs, Ende-Gründe. Jedes Gerät zeigt sie in seiner Sprache. So spielen Personen mit verschiedenen Sprachen in einer Partie.
+- Der Kern liefert Kataloge für seine Fehlercodes. Ein Spiel kann sie überschreiben.
+- `truegames-id` zeigt seine Seiten auf Deutsch und Englisch.
+- Ein Test prüft, dass beide Kataloge dieselben Schlüssel haben.
+
+### 8.3 Protokoll
+
+HTTP zum Anmelden, Erstellen und Abfragen, danach eine WebSocket-Verbindung pro Gerät und Partie. JSON, höchstens 2 KB pro Nachricht, das Feld `t` nennt den Typ. Die Version steht im Pfad (`/api/v1/`). Jede Antwort nennt `pluginVersion`. Veraltete Clients fordern dann zum Neuladen auf.
+
+**HTTP**
+
+| Methode und Pfad | Zweck | Antwort |
+| --- | --- | --- |
+| `POST /api/v1/auth/exchange` | Einmal-Code und PKCE-Verifier einlösen | `{ token, expiresAt }` |
+| `POST /api/v1/auth/device` | Geräte-Code anfordern | `{ userCode, deviceCode, interval }` |
+| `POST /api/v1/auth/device/poll` | Geräte-Code abfragen | `{ token }` oder `428 pending` |
+| `POST /api/v1/games` | Partie anlegen. Body: `options`, `seats` | `201 { code, seats }` |
+| `GET /api/v1/games/:code` | Lobby-Vorschau ohne Anmeldung | `{ status, options, seats, pluginVersion }` |
+| `GET /api/v1/me/games` | Eigene Partien | `{ games: [{ code, seats, status, yourTurn }] }` |
+| `POST /api/v1/games/:code/restore` | Gastgeber lädt eine ausgelagerte Partie hoch | `200` oder `409 bad_checkpoint` |
+| `GET /api/v1/games/:code/ws` | WebSocket-Upgrade | `101` |
+| `GET /api/v1/health` | Versionen | `{ ok, core, plugin }` |
+
+Das Token steht im Header `Authorization: Bearer …` oder in der ersten WebSocket-Nachricht, nie in einer URL.
+
+**WebSocket: Gerät → Server**
+
+| `t` | Felder | Bedeutung |
+| --- | --- | --- |
+| `hello` | `token?`, `lastSeq?`, `client` | Erste Nachricht. Ohne Token nur Lobby ansehen. |
+| `join` | `seat`, `name`, `color` | Einladen-Sitz nehmen |
+| `rename` | `seat`, `name` | Namen ändern, nur in der Lobby |
+| `start` | – | Gastgeber startet. Leere Sitze werden KI. |
+| `move` | `seq`, `seat`, `move` | Zug für den eigenen Sitz |
+| `undo` | `seat` | Eigenen letzten Zug zurücknehmen, nur mit Option |
+| `react` | `seat`, `id` (0–7) | Kurzreaktion |
+| `resign`, `leave` | `seat` | Aufgeben bzw. Lobby verlassen |
+| `kick` | `seat` | Gastgeber entfernt einen Sitz in der Lobby |
+| `resetName` | `seat` | Gastgeber setzt einen Namen auf „Spieler N“ zurück |
+| `markResigned` | `seat` | Gastgeber markiert einen Sitz als aufgegeben |
+| `deleteGame` | – | Gastgeber löscht die Partie |
+| `rematch` | – | Revanche |
+| `ping` | – | alle 25 s |
+
+**WebSocket: Server → Gerät**
+
+| `t` | Felder | Bedeutung |
+| --- | --- | --- |
+| `welcome` | `you[]`, `snapshot`, `seq`, `token?` | Vollständiger Stand, bei Bedarf ein verlängertes Token |
+| `lobby` | `seats`, `host`, `options` | Lobby geändert |
+| `started` | `snapshot`, `seq`, `active` | Partie läuft |
+| `moved` | `seq`, `seat`, `move`, `events`, `active` | Zug ausgeführt |
+| `undone` | `seq`, `snapshot` | Zug zurückgenommen |
+| `checkpoint` | `seq`, `sig` | Nur an den Gastgeber: Prüfsumme |
+| `missed` | `from`, `moves[]` | Nachlieferung |
+| `seat` | `seat`, `state` (`online`, `offline`, `resigned`) | Anwesenheit |
+| `reaction` | `seat`, `id` | Kurzreaktion |
+| `ended` | `result`, `reason`, `deleteAt` | Ergebnis |
+| `rematch` | `code` | Neue Partie |
+| `deleted` | – | Gastgeber hat gelöscht |
+| `error` | `code`, `ref?` | `not_your_turn`, `stale_seq`, `invalid_move`, `pass_not_allowed`, `undo_not_allowed`, `archived`, `login_required`, `bad_name`, `name_taken`, `color_taken`, `game_full`, `already_started`, `rate_limited`, `update_required`, `unsupported` |
+
+Regeln der Verbindung:
+
+- Dieselbe Person darf mit mehreren Geräten verbunden sein. Alle Geräte bekommen alle Nachrichten.
+- Höchstens 10 Nachrichten pro Sekunde. Sonst `rate_limited`, beim dritten Mal schließt der Server die Verbindung (Code 4008). Nach 5 ungültigen Nachrichten ebenfalls.
+- WebSocket-Hibernation mit automatischer `ping`/`pong`-Antwort. Wartende Partien kosten so keine Laufzeit.
+- Echtzeit, reserviert: `input { tick, data }`, `sync { tick, state | delta }`. In API 1 antwortet der Server mit `error unsupported`.
+
+### 8.4 Datenmodell
+
+Die Wahrheit einer Online-Partie liegt im SQLite-Speicher ihres `GameRoom`. Es gibt keine zentrale Datenbank.
+
+**GameRoom (eines pro Partie)**
+
+| Tabelle | Spalten | Hinweis |
+| --- | --- | --- |
+| `game` (1 Zeile) | `code`, `status` (`lobby`, `running`, `ended`), `plugin_version`, `options` (JSON), `host_seat`, `seq`, `active`, `state`, `result`, `created_at`, `started_at`, `last_move_at`, `ended_at`, `delete_at` | Nach jedem Zug überschrieben |
+| `seats` | `seat` (PK), `kind` (`here`, `ai`, `invite`), `ai_level`, `pid`, `color`, `name`, `status` (`open`, `active`, `resigned`), `joined_at`, `last_seen` | Name 1 bis 16 Zeichen |
+| `moves` | `seq` (PK), `seat`, `move` (JSON), `at` | Verlauf für Nachlieferung und Rückgängig |
+
+**Gate (eines pro Spiel)**
+
+| Tabelle | Spalten | Hinweis |
+| --- | --- | --- |
+| `buckets` | `key` (Hash aus IP und Tages-Salz), `kind`, `count`, `window_start` | Fenster 1 h |
+| `daily` | `day`, `created`, `started`, `ended`, `logins` | Anonyme Zähler, 90 Tage |
+| `games` | `code`, `host_pid`, `last_active_day`, `approx_bytes`, `status` | Verzeichnis für das Auslagern |
+| `players` | `pid`, `code` | Für „Meine Partien“ |
+
+**truegames-id**
+
+| Objekt | Inhalt |
+| --- | --- |
+| `Account` (eines pro Konto) | `account_id`, Login-Hashes mit Anbieter, Passkeys (`cred_id`, `public_key`, `sign_count`), `created_at`, `last_used_at`, offene Einmal-Codes (60 s) |
+| `LoginIndex` (eines pro Login-Hash) | `account_id` |
+
+### 8.5 Datenschutz
+
+- Keine Cookies, keine Analytics, keine Fremd-Hosts außer den Login-Anbietern während der Anmeldung. Content-Security-Policy `default-src 'self'`.
+- Lokale Partien: Namen bleiben auf dem Gerät. Online-Partien: Namen liegen nur in der Partie und werden mit ihr gelöscht.
+- IP-Adressen speichert niemand. Das Gate nutzt einen Hash aus IP und täglich wechselndem Salz. Er verfällt nach 1 h.
+- Die Konten enthalten keine Namen und keine E-Mails. Login-Hashes und `pid` sind trotzdem Pseudonyme und damit personenbezogene Daten nach DSGVO. Die DSGVO gilt also. Die Pflichten sind klein: Datenschutzhinweis, nur nötige Daten, Löschen auf Wunsch.
+- Das Token im `localStorage` ist technisch nötig. Dafür braucht es keine Einwilligung (§ 25 Abs. 2 TDDDG).
+- Worker-Logs aus, oder nur Fehler ohne Nachrichteninhalt.
+- Der Datenschutzhinweis im Spiel und auf `truegames-id` nennt: was gespeichert wird, wie lange, dass Cloudflare und der gewählte Login-Anbieter Daten verarbeiten, wer Betreiber ist.
+
+### 8.6 Ab 13
+
+- Namen sind frei, 1 bis 16 Zeichen, nur Buchstaben, Ziffern, Leerzeichen und einfache Satzzeichen, keine Links oder Steuerzeichen.
+- Eine kleine Sperrliste grober Schimpfwörter (Deutsch und Englisch) prüft auf Gerät und Server.
+- Doppelte Namen in einer Partie sind gesperrt. Groß- und Kleinschreibung zählt dabei nicht.
+- Der Gastgeber kann in der Lobby Sitze entfernen und während der Partie einen Namen auf „Spieler N“ zurücksetzen.
+- Nur 8 feste Kurzreaktionen, höchstens eine alle 3 s pro Sitz, stummschaltbar.
+- Keine Suche nach Fremden. Beitritt nur mit Link oder Code.
+- Das Mindestalter der Login-Anbieter liegt teils über 13. Google erlaubt in Deutschland ein eigenes Konto erst ab 16, darunter nur mit Family Link (prüfen). Der Passkey braucht kein Konto bei einem Anbieter.
+
+### 8.7 Missbrauchsschutz
+
+| Gefahr | Gegenmaßnahme |
+| --- | --- |
+| Massenhaft Partien anlegen | 10 neue Partien pro `pid` und Stunde, 50 pro Tag; zusätzlich pro Adress-Hash |
+| Massenhaft Konten anlegen | 5 neue Konten pro Adress-Hash und Stunde |
+| Codes erraten | 31^6 ≈ 887 Mio. Codes. 30 Abfragen unbekannter Codes pro Adress-Hash und Stunde |
+| Fremden Sitz übernehmen | Sitze sind an `pid` gebunden. Der Code erlaubt nur den Beitritt in der Lobby. |
+| Nachrichten fluten | 2 KB pro Nachricht, 10 pro Sekunde, Schließen bei Wiederholung |
+| Störer in der Lobby | Gastgeber entfernt Sitze. Start nur auf Knopfdruck. |
+| Anstößige Namen | Zeichen- und Längenregel, Sperrliste, Gastgeber setzt Namen zurück |
+| Schummeln | Server prüft jeden Zug. `seq` verhindert Doppelzüge. KI-Züge rechnet der Server. Ausgelagerte Partien tragen eine HMAC-Prüfsumme. |
+| Token gestohlen | Token gilt 30 Tage und nur für ein Spiel. „Konto löschen“ oder „Überall abmelden“ macht alle Tokens ungültig. |
+| Weiterleitung missbrauchen | `truegames-id` leitet nur zu fest eingetragenen Spiel-Hosts zurück. PKCE bindet den Code an die Seite, die die Anmeldung gestartet hat. |
+| Partie blockieren | Aufgeben. Gastgeber markiert abwesende Sitze als aufgegeben. |
+
+### 8.8 Offline
+
+Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien brauchen nie ein Netz. Die Anmeldung und Online-Partien brauchen Netz.
+
+## 9. Architekturentscheidungen
+
+| Nr. | Datum | Entscheidung | Begründung | Verworfen |
+| --- | --- | --- | --- | --- |
+| E1 | 22.12.2026 | Ein DO pro Partie, Code als DO-Name | Keine Datenbank nötig, passt zum Free-Plan | D1 mit Tabelle aller Partien |
+| E2 | 22.12.2026 | Eine Instanz pro Spiel, eigener Worker, eigene Subdomain | Getrennte Limits und Daten, eigener Host für den Katalog | Ein gemeinsamer Server für alle Spiele |
+| E3 | 22.12.2026 | Zugmodus jetzt, Echtzeit nur in der Schnittstelle vorgesehen | Käsekästchen braucht keine Echtzeit | Echtzeit sofort bauen |
+| E4 | 22.12.2026 | KI online im DO | 30 s CPU pro Nachricht im DO, auch im Free-Plan. KI zieht auch, wenn niemand verbunden ist. Keine gefälschten KI-Züge. | KI auf einem verbundenen Gerät |
+| E5 | 22.12.2026 | Hash-Routen | Codes erscheinen nicht in Server-Logs | Pfad-Routen |
+| E6 | 22.12.2026 | Keine Frist für ruhende Partien; Auslagern auf das Gerät des Gastgebers nur bei Speichermangel | Wunsch des Inhabers | Löschen nach 30 Tagen |
+| E7 | 22.12.2026 | Online nur mit Anmeldung über `truegames-id` | Partien hängen an der Person, nicht an einem Link. Gleicher Zugang auf jedem Gerät. Ein einziger Mechanismus. | Spielerschlüssel mit Zugangslink; Link pro Sitz |
+| E8 | 22.12.2026 | Eigener Anmeldedienst auf einem Worker | Kostenlos, keine Server-Wartung | Keycloak (braucht einen dauerhaft laufenden Java-Server, nicht kostenlos zu betreiben) |
+| E9 | 22.12.2026 | Passkey, Google, Microsoft, Discord, GitHub | Kostenlos; Passkey funktioniert ohne Konto bei einem Anbieter | Facebook (Unternehmensprüfung), BundID (nur Verwaltung, echte Identität) |
+| E10 | 22.12.2026 | Pseudonym `pid` pro Spiel | Spiele können Personen nicht über Spiele hinweg verknüpfen | Eine Konto-ID für alle Spiele |
+| E11 | 22.12.2026 | Geräte-Code als zweiter Anmeldeweg | Google und Microsoft sperren die Anmeldung in WebViews | Anmeldung nur in der Seite |
+| E12 | 22.12.2026 | Deutsch und Englisch ab Version 1, Server sendet nur Codes | Wunsch des Inhabers; gemischte Sprachen in einer Partie | Erst Deutsch, Englisch später |
+| E13 | 22.12.2026 | Vorerst keine eigene Domain | Kostenlos; `workers.dev` gibt jedem Worker einen eigenen Host | Eigene Domain (rund 10 USD im Jahr) |
+| E14 | 22.12.2026 | Dokumentation nach arc42 auf Deutsch mit Schreibregeln nach STE100 | Gleiches Format für alle Repos | STE100 auf Englisch |
+
+## 10. Qualitätsanforderungen
+
+| Szenario | Erwartung | Test |
+| --- | --- | --- |
+| Ein Plugin erfüllt die Schnittstelle | Konformitäts-Testkit besteht | `truegames-core/testkit` |
+| Dieselbe Partie lokal und online | Gleiche Zustände nach gleichen Zügen | Gemeinsame Testfolge gegen `LocalRoom` und `RemoteRoom` (Vitest) |
+| Verbindung bricht während eines Zugs ab | Kein Zug geht verloren, keiner doppelt | Vitest mit Workers-Pool (Miniflare) |
+| Person wechselt das Gerät | Nach der Anmeldung zeigt „Meine Partien“ alle Partien | Vitest, Playwright |
+| Anmeldung in der WebView | Geräte-Code führt zum Token | Playwright mit WebView-User-Agent |
+| Fremder kennt den Code einer laufenden Partie | Er kann zusehen, aber nicht ziehen | Vitest |
+| 100 Partien gleichzeitig | Unter den Free-Limits | Rechnung in Kapitel 7, Lasttest lokal |
+| Kein Fremd-Host | Spiel lädt nur vom eigenen Host | Playwright-Netzwerkprüfung |
+| Sprachen | Gleiche Schlüssel in `de.json` und `en.json` | `node --test` |
+| Offline | Start ohne Netz nach dem ersten Besuch | Playwright |
+
+## 11. Risiken und technische Schulden
+
+| Risiko | Folge | Gegenmaßnahme |
+| --- | --- | --- |
+| Login-Anbieter verlangen für `workers.dev`-Hosts eine Domain-Prüfung (prüfen) | Anmeldung über diesen Anbieter nicht möglich | Passkey funktioniert immer. Sonst eigene Domain. |
+| Google und Microsoft sperren WebViews | Anmeldung in der TrueGames-App scheitert | Geräte-Code (6.2). Mit der TrueGames-Session klären, ob die App Custom Tabs oder Passkeys freischaltet. |
+| Personen verlieren alle Anmeldungen | Konto und Sitze sind verloren | Auf der Kontoseite zu einer zweiten Anmeldung raten. Partien laufen ohne den Sitz weiter. |
+| Free-Limits erreicht | Online fällt bis 00:00 UTC aus | Begrenzungen im Gate, Hinweis im Spiel, lokal geht immer |
+| Anbieter ändern Bedingungen | Ein Login fällt weg | Mehrere Anbieter und Passkey |
+| Anmeldepflicht schreckt Eingeladene ab | Weniger Online-Partien | Passkey-Anmeldung in wenigen Sekunden; Lobby ohne Anmeldung ansehen |
+
+## 12. Glossar
+
+| Begriff | Bedeutung |
+| --- | --- |
+| Partie | Ein Spiel von Anfang bis Ende, lokal oder online |
+| Lokale Partie | Partie ohne Einladen-Sitz, läuft nur auf einem Gerät |
+| Online-Partie | Partie mit mindestens einem Einladen-Sitz |
+| Sitz | Platz in einer Partie mit Farbe, Name und Typ |
+| Sitztyp | Hier (Person an diesem Gerät), KI, Einladen (Person auf einem anderen Gerät) |
+| Gastgeber | Person, die die Online-Partie angelegt hat |
+| Code | 6 Zeichen aus `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, benennt eine Online-Partie |
+| Plugin | Modul eines Spiels mit seinen Regeln für den Kern |
+| Kern | `truegames-core`, der spielunabhängige Teil |
+| Instanz | Ein Spiel-Worker mit Kern und Plugin auf Cloudflare |
+| Worker | Programm auf Cloudflare Workers |
+| Durable Object (DO) | Cloudflare-Objekt mit eigenem Speicher und genau einer laufenden Instanz |
+| `GameRoom` | DO einer Partie |
+| `Gate` | DO für Begrenzungen und Verzeichnisse eines Spiels |
+| `truegames-id` | Anmeldedienst für alle Spiele |
+| Konto | Eintrag in `truegames-id` ohne Namen und E-Mail |
+| Anmeldung | Verknüpfung eines Kontos mit einem Login-Anbieter oder Passkey |
+| Login-Anbieter | Google, Microsoft, Discord, GitHub |
+| Passkey | Anmeldung mit einem Schlüssel auf dem Gerät nach WebAuthn |
+| `pid` | Pseudonym einer Person in einem Spiel |
+| Sitzungs-Token | Signierter Nachweis der Anmeldung in einem Spiel, 30 Tage gültig |
+| Geräte-Code | 8 Zeichen zur Anmeldung über einen anderen Browser |
+| `seq` | Fortlaufende Zugnummer einer Partie |
+| Auslagern | Server löscht eine ruhende Partie; der Stand liegt nur noch beim Gastgeber |
+| Prüfsumme | HMAC über den Stand einer Partie, zum Wiederherstellen |
+| Kurzreaktion | Einer von 8 festen Sätzen statt Chat |
+| Free-Plan | Kostenloser Plan von Cloudflare Workers |

@@ -1,15 +1,13 @@
 # TrueGames CoreService
 
-Gemeinsamer Online-Kern für die TrueGames-Spiele. Jedes Spiel betreibt eine eigene Instanz
-auf Cloudflare Workers: Kern plus spielspezifisches Plugin, eigener Worker, eigene Subdomain.
-Spiele und Kern hängen nicht von der TrueGames-App ab und laufen im normalen Browser.
+Gemeinsamer Online-Kern für die TrueGames-Spiele. Jedes Spiel betreibt eine eigene Instanz auf Cloudflare Workers: Kern plus spielspezifisches Plugin, eigener Worker, eigene Subdomain. Spiele und Kern hängen nicht von der TrueGames-App ab und laufen im normalen Browser.
 
-- Durable Object pro Partie, WebSocket mit Hibernation, Zugmodus (Echtzeit-Modus vorgesehen)
-- Kein Konto: Spielerschlüssel mit Zugangslink
-- Kein Tracking, keine Fremd-Hosts, Deutsch und Englisch
+- Ein Durable Object pro Partie, WebSocket mit Hibernation, Zugmodus. Echtzeit ist vorgesehen.
+- Anmeldedienst `truegames-id`: Passkey, Google, Microsoft, Discord, GitHub. Keine Namen, keine E-Mails.
+- Kein Tracking, keine Fremd-Hosts, Deutsch und Englisch.
 
 Status: Design. Noch kein Code.
 
 ## Dokumentation
 
-- [docs/design.md](docs/design.md): Design für Käsekästchen und den CoreService
+Siehe [docs/README.md](docs/README.md). Die Doku folgt arc42 und den Schreibregeln in [docs/schreibregeln.md](docs/schreibregeln.md). Diese Regeln gelten für alle TrueGames-Repos.
