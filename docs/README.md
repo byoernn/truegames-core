@@ -19,6 +19,7 @@ Stand: 22.12.2026
 - [ ] Format-Dateien `truegames.progress` im Repo `truegames-catalog` sind noch nicht gepusht (wartet auf Freigabe des Inhabers).
 - [x] `truegames-id` deployt und Secrets gesetzt (22.12.2026, Wrangler mit API-Token). Zum Start nur Passkeys.
 - [x] GitHub eingerichtet (22.12.2026): GitHub App `truegames-anmeldung`.
+- [ ] Play-Store-Version der App (`io.github.byoernn.truegames`): Fingerprint aus Play App Signing in `ANDROID_APPS` (id/wrangler.toml) eintragen, sobald die App in der Play Console liegt. Die GitHub-Version ist verknüpft (Google meldet `linked: true`).
 - [ ] Anbieter Discord, Microsoft, Google einrichten (Inhaber, docs/betrieb.md, Kapitel 2). Danach Google-Test mit der Search Console.
 - [ ] `truegames-id` deployt nicht automatisch. Neue Versionen deployt eine Session mit `npx wrangler deploy --config id/wrangler.toml`, oder der Inhaber verbindet den Worker mit Workers Builds.
 - [ ] Konto löschen: Laufende Partien zeigen den Sitz noch nicht als aufgegeben. Das Spiel merkt das Löschen erst beim Verlängern des Tokens.
