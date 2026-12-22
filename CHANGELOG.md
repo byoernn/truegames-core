@@ -2,7 +2,7 @@
 
 ## 0.5.6 – 22.12.2026
 
-- `truegames-id`: Scheitert ein Passkey, meldet die Seite technische Angaben an `POST /passkey/report` (Fehlername, Meldung, ob das Gerät einen Plattform-Authenticator hat, Fähigkeiten des Browsers, User-Agent). Der Worker schreibt sie nur in die Logausgabe für `wrangler tail`, ohne Konto- oder IP-Bezug. Zur Fehlersuche bei Passkeys auf Android.
+- `truegames-id`: Scheitert ein Passkey, meldet die Seite technische Angaben an `POST /passkey/report` (Fehlername, Meldung, ob das Gerät einen Plattform-Authenticator hat, Fähigkeiten des Browsers, User-Agent). Der Worker schreibt sie nur in die Logausgabe für `wrangler tail`, ohne Konto- oder IP-Bezug. Zur Fehlersuche bei Passkeys auf Android. Workers Logs für `truegames-id` eingeschaltet (`invocation_logs = false`, also ohne IP und Header); eine Session liest sie über die Workers Observability API, 7 Tage Aufbewahrung.
 
 ## 0.5.5 – 22.12.2026
 

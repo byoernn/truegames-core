@@ -5,6 +5,12 @@ main = "src/index.js"
 compatibility_date = "2025-12-01"
 workers_dev = true
 
+# Workers Logs nur für eigene console.log-Zeilen (Fehler, Passkey-Berichte). Keine Request-Metadaten (IP, Header).
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = false
+
 [vars]
 CLIENTS = '{"kaesekaestchen":"https://kaesekaestchen.byoernn.workers.dev"}'
 ANDROID_APPS = '[{"package":"io.github.byoernn.truegames.github","sha256":["71:CB:84:C9:75:81:3B:73:FA:1B:AA:4D:BB:83:9E:42:CB:5C:B4:22:0B:12:8E:EA:2C:15:D2:41:13:46:43:FB"]}]'

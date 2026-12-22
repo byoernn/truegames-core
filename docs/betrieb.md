@@ -58,3 +58,7 @@ Ohne `ID`, `ID_URL` oder `SESSION_SECRET` meldet `/api/v1/auth/config` `enabled:
 - `https://truegames-id.byoernn.workers.dev/health` → `ok`.
 - `https://<spiel>/api/v1/auth/config` → `enabled: true`.
 - Im Spiel „Anmelden“ → Anbieter oder Passkey → zurück im Spiel, angemeldet.
+
+## Logs von truegames-id
+
+`truegames-id` schreibt eigene Zeilen (`id_error`, `passkey_report`) in Workers Logs. Request-Metadaten wie IP-Adresse und Header sind ausgeschaltet (`invocation_logs = false`). Cloudflare speichert 7 Tage. Lesen: `POST /accounts/{id}/workers/observability/telemetry/query` mit Filter `$metadata.service = truegames-id`. `wrangler tail` geht aus Cloud-Sessions nicht, weil der Host `tail.developers.workers.dev` gesperrt ist.
