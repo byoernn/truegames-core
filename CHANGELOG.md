@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.3 – 22.12.2026
+
+- Frist: Auch Partien nur mit Angemeldeten enden nach 7 Tagen ohne Zug (Entscheidung des Inhabers). Auslagern entfällt für Version 1.
+- `truegames-id`: Einrichtungsseite `/setup/github`. Sie legt mit einem Klick eine GitHub App aus einem Manifest an (ohne Rechte, nur Nutzer-ID). `/setup/github/done` zeigt den Einmal-Code für die Umwandlung in Client-ID und Secret.
+
 ## 0.4.2 – 22.12.2026
 
 - `truegames-id`: Referrer-Policy `same-origin` statt `no-referrer`. Mit `no-referrer` sendeten Browser bei Formularen „Origin: null“; Kontoseite und Geräte-Code scheiterten mit `bad_origin`. Gefunden beim ersten Live-Test.

@@ -25,7 +25,7 @@ Jeder Anbieter ist optional. Ohne Client-ID und Secret zeigt die Anmeldeseite ih
 
 | Anbieter | Wo | Rücksprung-Adresse | Secrets |
 | --- | --- | --- | --- |
-| GitHub | github.com → Settings → Developer settings → OAuth Apps → New | `https://truegames-id.byoernn.workers.dev/cb/github` | `GITHUB_ID`, `GITHUB_SECRET` |
+| GitHub | Einfacher Weg: `https://truegames-id.byoernn.workers.dev/setup/github` öffnen, „GitHub-App anlegen“, auf GitHub bestätigen, den angezeigten Einmal-Code an die Session geben. Die Session holt Client-ID und Secret (`POST /app-manifests/{code}/conversions`) und setzt sie. Sonst: github.com → Settings → Developer settings → OAuth Apps → New | `https://truegames-id.byoernn.workers.dev/cb/github` | `GITHUB_ID`, `GITHUB_SECRET` |
 | Discord | discord.com/developers → Applications → New → OAuth2 → Redirects | `https://truegames-id.byoernn.workers.dev/cb/discord` | `DISCORD_ID`, `DISCORD_SECRET` |
 | Microsoft | entra.microsoft.com → App registrations → New, „Accounts in any organizational directory and personal Microsoft accounts“, Plattform Web | `https://truegames-id.byoernn.workers.dev/cb/microsoft` | `MICROSOFT_ID`, `MICROSOFT_SECRET` |
 | Google | console.cloud.google.com → APIs & Services → Credentials → OAuth client ID (Web) | `https://truegames-id.byoernn.workers.dev/cb/google` | `GOOGLE_ID`, `GOOGLE_SECRET` |

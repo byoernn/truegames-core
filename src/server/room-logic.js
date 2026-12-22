@@ -11,7 +11,7 @@ import { parseClientMessage, REACTIONS, isCode } from '../shared/protocol.js';
 export const LIMITS = {
   lobbyMs: 24 * 3600 * 1000, // Lobby verfällt ohne Start
   spontanIdleMs: 7 * 24 * 3600 * 1000, // Spontan-Partie endet nach 7 Tagen ohne Zug
-  accountIdleMs: 180 * 24 * 3600 * 1000, // Partie nur mit angemeldeten Personen: Sicherheitsfrist bis zum Auslagern (M5)
+  accountIdleMs: 7 * 24 * 3600 * 1000, // auch Partien nur mit Angemeldeten enden nach 7 Tagen ohne Zug (Entscheidung des Inhabers, 22.12.2026)
   endedKeepMs: 7 * 24 * 3600 * 1000, // Beendete Partie wird nach 7 Tagen gelöscht
   aiDelayMs: 600, // Bedenkzeit der KI online
   maxSeats: 12,

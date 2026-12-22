@@ -109,6 +109,17 @@ test('Konfiguration und assetlinks', async () => {
   assert.match(lp.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });
 
+test('Einrichtung GitHub: Manifest-Formular, Code-Seite', async () => {
+  const r = await mf.dispatchFetch(`${ID}/setup/github`);
+  const html = await r.text();
+  assert.match(r.headers.get('content-security-policy'), /form-action https:\/\/github\.com/);
+  const manifest = JSON.parse(html.match(/name="manifest" value="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  assert.deepEqual(manifest.callback_urls, [`${ID}/cb/github`]);
+  assert.deepEqual(manifest.default_permissions, {});
+  assert.match(await (await mf.dispatchFetch(`${ID}/setup/github/done?code=abc12345`)).text(), /abc12345/);
+  assert.equal((await mf.dispatchFetch(`${ID}/setup/github/done?code=<x>`)).status, 404);
+});
+
 test('OAuth: Code mit PKCE einlösen, nur einmal, pid stabil und pro Person verschieden', async () => {
   const a = browser();
   const { code, verifier } = await gameLogin(a, 'u1');

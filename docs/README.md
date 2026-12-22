@@ -21,5 +21,5 @@ Stand: 22.12.2026
 - [ ] Anbieter GitHub, Discord, Microsoft, Google einrichten (Inhaber, docs/betrieb.md, Kapitel 2). Danach Google-Test mit der Search Console.
 - [ ] `truegames-id` deployt nicht automatisch. Neue Versionen deployt eine Session mit `npx wrangler deploy --config id/wrangler.toml`, oder der Inhaber verbindet den Worker mit Workers Builds.
 - [ ] Konto löschen: Laufende Partien zeigen den Sitz noch nicht als aufgegeben. Das Spiel merkt das Löschen erst beim Verlängern des Tokens.
-- [ ] Partien nur mit Angemeldeten: Sicherheitsfrist 180 Tage ohne Zug, bis das Auslagern (M5) fertig ist. Entscheidung des Inhabers offen.
+- [x] Frist: Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung (Entscheidung des Inhabers, 22.12.2026). Auslagern entfällt für Version 1.
 - [ ] Passkey-Attestation wird nicht geprüft (Attestation „none“). Das reicht für Anmeldungen.

@@ -271,7 +271,7 @@ Der Geräte-Code braucht keine App-Änderung.
 
 ### 6.6 Auslagern und Wiederherstellen
 
-Laufende Partien mit mindestens einer angemeldeten Person haben keine Frist. Damit der Speicher nie voll läuft, kann der Server lange ruhende Partien auslagern:
+Entscheidung des Inhabers vom 22.12.2026: Jede laufende Partie endet nach 7 Tagen ohne Zug, auch mit angemeldeten Personen. Eine Partie liegt normalerweise nicht lange offen. Damit entfällt das Auslagern für Version 1. Der folgende Plan bleibt als Option für später:
 
 1. Nach jedem Zug erhält der Gastgeber `checkpoint`: HMAC-SHA-256 über Code, Zugnummer und Stand. Sein Gerät speichert Stand, Zugliste und Prüfsumme.
 2. Jede Partie meldet sich höchstens einmal am Tag beim Gate: letzte Aktivität, ungefähre Größe.
@@ -286,7 +286,7 @@ Eine Partie belegt wenige KB. Das Auslagern ist ein Notfallweg, der voraussichtl
 | --- | --- | --- |
 | Lobby | Beitritte möglich | Start durch Gastgeber, oder Verfall nach 24 h ohne Start |
 | Läuft | Züge ohne Zeitdruck | Ende nach den Regeln des Spiels |
-| Ruht | Niemand zieht | Keine Frist. Ausnahme Spontan-Partie: Ende nach 7 Tagen ohne Zug |
+| Ruht | Niemand zieht | Ende nach 7 Tagen ohne Zug |
 | Beendet | Ergebnis steht fest | Server löscht nach 7 Tagen |
 | Gelöscht | Gastgeber hat gelöscht, oder Frist abgelaufen | – |
 | Ausgelagert | Stand liegt nur beim Gastgeber | Wiederherstellen |
@@ -431,7 +431,7 @@ Lokal spielt man ohne Anmeldung. Online gibt es zwei Arten, an einer Partie teil
 
 | Art | Zugang | Gilt für |
 | --- | --- | --- |
-| Angemeldet | Sitz an `pid` gebunden | Alle Geräte der Person, „Meine Partien“ überall, keine Frist |
+| Angemeldet | Sitz an `pid` gebunden | Alle Geräte der Person, „Meine Partien“ überall, Ende nach 7 Tagen ohne Zug |
 | Gast | Sitz an einen Sitz-Schlüssel im `localStorage` gebunden | Nur dieses Gerät und dieser Browser, nur diese Partie |
 
 Eine Partie, in der keine angemeldete Person sitzt, heißt Spontan-Partie. So spielt man spontan über die Website des Spiels, ohne Konto und ohne App.
@@ -639,6 +639,8 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E7 | 22.12.2026 | Online mit Anmeldung über `truegames-id`, oder als Gast in einer Spontan-Partie | Angemeldet hängen Partien an der Person und gelten auf jedem Gerät. Als Gast spielt man spontan ohne Konto und ohne App. | Nur mit Anmeldung (zu hohe Hürde für spontane Partien); Spielerschlüssel mit Zugangslink |
 | E8 | 22.12.2026 | Eigener Anmeldedienst auf einem Worker | Kostenlos, keine Server-Wartung | Keycloak (braucht einen dauerhaft laufenden Java-Server, nicht kostenlos zu betreiben) |
 | E9 | 22.12.2026 | Passkey, Google, Microsoft, Discord, GitHub | Kostenlos; Passkey funktioniert ohne Konto bei einem Anbieter | Apple (99 USD im Jahr), Facebook (Unternehmensprüfung), BundID (nur Verwaltung, echte Identität) |
+| E11 | 22.12.2026 | Jede Partie endet nach 7 Tagen ohne Zug, auch mit Anmeldung | Partien liegen normalerweise nicht lange offen; kein Auslagern nötig | Keine Frist für Angemeldete mit Auslagern |
+| E12 | 22.12.2026 | GitHub-Anmeldung über eine GitHub App aus einem Manifest (`/setup/github`) | Der Inhaber legt die App mit einem Klick an; Zugangsdaten holt die Session über die Manifest-Umwandlung | OAuth App von Hand anlegen |
 | E10 | 22.12.2026 | Pseudonym `pid` pro Spiel | Spiele können Personen nicht über Spiele hinweg verknüpfen | Eine Konto-ID für alle Spiele |
 | E11 | 22.12.2026 | In der TrueGames-App: Custom Tab mit App-Link, dazu Passkey in der WebView, Geräte-Code als Rückfall | Google und Microsoft sperren die Anmeldung in WebViews | Anmeldung nur in der WebView |
 | E12 | 22.12.2026 | Deutsch und Englisch ab Version 1, Server sendet nur Codes | Wunsch des Inhabers; gemischte Sprachen in einer Partie | Erst Deutsch, Englisch später |

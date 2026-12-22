@@ -4,12 +4,12 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { sign, verify, hmacB64, randomId, pkceChallenge, b64url, utf8, fromB64url, fromUtf8, safeEqual } from '../../src/shared/crypto.js';
 import { enabledProviders, authorizeUrl, fetchSubject } from './providers.js';
 import { verifyRegistration, verifyAssertion } from './webauthn.js';
-import { loginPage, accountPage, codePage, messagePage, CSP, ID_CSS, ID_JS } from './pages.js';
+import { loginPage, accountPage, codePage, messagePage, githubSetupPage, githubSetupDone, CSP, ID_CSS, ID_JS } from './pages.js';
 import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.4.2';
+export const ID_VERSION = '0.4.3';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -376,6 +376,14 @@ export function createIdWorker({ fetchImpl } = {}) {
       }
       try {
         if (p === '/' || p === '/login') return await routeLogin(req, env, c, lang);
+        if (p === '/setup/github') {
+          // Nur das Formular an GitHub; die CSP erlaubt dafür form-action github.com.
+          return html(githubSetupPage(lang, { origin: url.origin, state: randomId(16) }), 200, { 'content-security-policy': CSP.replace("form-action 'self'", "form-action https://github.com") });
+        }
+        if (p === '/setup/github/done') {
+          const code = url.searchParams.get('code') || '';
+          return /^[\w-]{8,64}$/.test(code) ? html(githubSetupDone(lang, code)) : new Response('not found', { status: 404 });
+        }
         if (p === '/datenschutz') return html(messagePage(lang, tr(lang, 'privacy'), tr(lang, 'privacyText')));
         let m = p.match(/^\/start\/(\w+)$/);
         if (m) return await routeStart(req, env, c, m[1]);

@@ -63,6 +63,37 @@ export function codePage(lang, { loggedIn, flow, csrf, message, done }) {
   return page(lang, tr(lang, 'codeTitle'), `<h1>${esc(tr(lang, 'codeTitle'))}</h1>${message ? `<p class="error" role="alert">${esc(message)}</p>` : ''}${body}`);
 }
 
+/** Einrichtung GitHub: Formular mit App-Manifest an github.com (nur Inhaber, legt die App in seinem Konto an). */
+export function githubSetupPage(lang, { origin, state }) {
+  const manifest = {
+    name: 'TrueGames Anmeldung',
+    url: origin,
+    description: 'Anmeldung für TrueGames-Spiele. Liest nur die Nutzer-ID.',
+    redirect_url: `${origin}/setup/github/done`,
+    callback_urls: [`${origin}/cb/github`],
+    public: true,
+    request_oauth_on_install: false,
+    setup_on_update: false,
+    hook_attributes: { url: `${origin}/setup/github/hook`, active: false },
+    default_permissions: {},
+  };
+  return page(lang, 'GitHub', `
+<h1>GitHub-Anmeldung einrichten</h1>
+<p>Der Knopf öffnet GitHub mit fertigen Einstellungen für die App „TrueGames Anmeldung“. Die App bekommt keine Rechte und liest nur die Nutzer-ID.</p>
+<p class="muted">Falls GitHub den Namen schon vergeben meldet, hänge dort einfach etwas an, z. B. „TrueGames Anmeldung byoernn“.</p>
+<form method="post" action="https://github.com/settings/apps/new?state=${esc(state)}">
+<input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest))}">
+<button class="btn primary" type="submit">GitHub-App anlegen</button>
+</form>`);
+}
+
+export function githubSetupDone(lang, code) {
+  return page(lang, 'GitHub', `
+<h1>Fast fertig</h1>
+<p>GitHub hat die App angelegt. Schicke diesen Einmal-Code an Claude. Er gilt eine Stunde und nur einmal:</p>
+<p class="code">${esc(code)}</p>`);
+}
+
 export function messagePage(lang, title, text, link) {
   return page(lang, title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>${link ? `<a class="btn primary" href="${esc(link.href)}">${esc(link.label)}</a>` : ''}`);
 }
