@@ -517,7 +517,7 @@ Das Token steht im Header `Authorization: Bearer …` oder in der ersten WebSock
 | --- | --- | --- |
 | `hello` | `token?`, `seatKeys?`, `lastSeq?`, `client` | Erste Nachricht. Ohne Token und Sitz-Schlüssel nur Lobby ansehen. |
 | `join` | `seat`, `name`, `color`, `seatKey?` | Einladen-Sitz nehmen; mit `seatKey` als Gast |
-| `claim` | `seat`, `seatKey` | Angemeldet: Gastsitz an das eigene `pid` binden |
+| `claim` | `seatKey` | Angemeldet: Gastsitz an das eigene `pid` binden |
 | `rename` | `seat`, `name` | Namen ändern, nur in der Lobby |
 | `start` | – | Gastgeber startet. Leere Sitze werden KI. |
 | `move` | `seq`, `seat`, `move` | Zug für den eigenen Sitz |

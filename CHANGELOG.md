@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.1 – 22.12.2026
+
+- `claim` braucht nur noch den Sitz-Schlüssel und bindet alle Sitze mit diesem Schlüssel. `RemoteRoom.claimAll()` sendet nur, wenn ein eigener Sitz noch nicht an das Konto gebunden ist.
+
 ## 0.4.0 – 22.12.2026
 
 - M3a: Worker `truegames-id` (`id/`): Anmeldung mit Passkey (WebAuthn ohne Bibliothek), GitHub, Discord, Microsoft, Google. Konto ohne Name und E-Mail; Login-Hashes, Passkey-Schlüssel, Zeitpunkte.

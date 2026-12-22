@@ -7,7 +7,7 @@ export const REACTIONS = 8;
 const CLIENT = {
   hello: {},
   join: { seat: 'i', name: 's' },
-  claim: { seat: 'i', seatKey: 's' },
+  claim: { seatKey: 's' },
   leave: { seat: 'i' },
   kick: { seat: 'i' },
   rename: { seat: 'i', name: 's' },

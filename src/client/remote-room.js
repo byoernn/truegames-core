@@ -127,10 +127,9 @@ export class RemoteRoom {
   /** Angemeldet: Gastsitze dieses Geräts an das Konto binden (gilt danach auf allen Geräten). */
   claimAll() {
     if (!this.auth?.token?.()) return 0;
+    if (!this.mine.some((s) => !this.data.seats[s]?.account)) return 0;
     let n = 0;
-    for (const seatKey of this.keys.get(this.code)) {
-      for (const seat of this.mine) { this.#send({ t: 'claim', seat, seatKey }); n++; }
-    }
+    for (const seatKey of this.keys.get(this.code)) { this.#send({ t: 'claim', seatKey }); n++; }
     return n;
   }
   get account() { return !!this.data.account; }

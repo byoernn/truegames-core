@@ -289,12 +289,16 @@ export class RoomLogic {
       }
       case 'claim': {
         // Angemeldet: einen Gastsitz an das eigene pid binden. Danach gilt er auf allen Geräten der Person.
+        // Alle Sitze mit diesem Schlüssel; schon gebundene Sitze bleiben unverändert.
         if (!att.pid) return 'login_required';
-        const s = this.seats[msg.seat];
-        if (!s || s.kind !== 'human' || !s.guestHash || s.guestHash !== (await this.hash(msg.seatKey))) return 'not_your_seat';
-        if (s.pid && s.pid !== att.pid) return 'seat_taken';
-        s.pid = att.pid;
-        if (!att.seats.includes(s.seat)) att.seats.push(s.seat);
+        const h = await this.hash(msg.seatKey);
+        const hits = this.seats.filter((s) => s.kind === 'human' && s.guestHash && s.guestHash === h && (!s.pid || s.pid === att.pid));
+        if (!hits.length) return null;
+        for (const s of hits) {
+          s.pid = att.pid;
+          if (!att.seats.includes(s.seat)) att.seats.push(s.seat);
+        }
+        att.seats.sort((a, b) => a - b);
         sock.save(att);
         const wasSpontan = g.spontan;
         this.#updateSpontan();
