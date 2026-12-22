@@ -437,7 +437,45 @@ Pro Zug genau 2 geschriebene Zeilen (`moves` einfügen, `game` aktualisieren); R
 | `kk.v1.lang` | gewählte Sprache |
 | `kk.v1.shapes` | eigene Formen |
 | `kk.v1.stats` | höchste besiegte KI-Stufe, Zahl der Partien |
-| `truegames.progress` | Fortschritt im Format v1 für die TrueGames-App (optional) |
+| `truegames.progress` | Fortschritt im Format v1 für die TrueGames-App, siehe unten |
+
+### Fortschritt für die TrueGames-App (`truegames.progress` v1)
+
+Das Spiel schreibt `localStorage['truegames.progress']` im Format v1. Maßgeblich sind `docs/progress.md`, `schema/progress.v1.schema.json` und `tools/check-progress.mjs` im Repo `truegames-catalog`. Die wichtigsten Regeln von dort:
+
+- Pflicht ist nur `v: 1`. Optional sind `updatedAt`, `xp`, `level`, `levelTitle`, `achievements` (alle Erfolge, auch gesperrte, höchstens 200) und `stats` (höchstens 10).
+- Texte sind `{ de, en }`, je höchstens 60 Zeichen. `unlockedAt` ist der Zeitpunkt des ersten Erreichens und liegt nie in der Zukunft.
+- Höchstens 64 KB. Ist die Datei an einer Stelle falsch, ignoriert die App sie ganz.
+- Die App liest nur beim Pausieren und am Ende einer Sitzung und schreibt nie selbst.
+
+Käsekästchen nutzt kein `xp` und kein `level`, nur Erfolge und Zahlen. Es schreibt die Datei bei jedem Speichern des eigenen Spielstands neu. Den Zeitpunkt des ersten Erreichens merkt es sich in `kk.v1.stats`.
+
+| Erfolg (`id`) | Deutsch | Englisch |
+| --- | --- | --- |
+| `ki_1` | Besiege den Kritzler | Beat the Scribbler |
+| `ki_2` | Besiege den Sammler | Beat the Collector |
+| `ki_3` | Besiege den Kettenkenner | Beat the Chain Expert |
+| `ki_4` | Besiege den Rechenmeister | Beat the Calculator |
+| `form_zufall` | Gewinne auf einer Zufallsform | Win on a random shape |
+| `form_eigen` | Gewinne auf einer selbst gezeichneten Form | Win on a shape you drew |
+| `doppelkreuz` | Gewinne mit einem Doppelkreuz | Win with a double-cross |
+| `kette_10` | Schließe 10 Kästchen in einem Zug | Close 10 boxes in one turn |
+| `runde_8` | Spiele eine Partie mit 8 oder mehr Personen | Play a game with 8 or more players |
+| `online_1` | Spiele deine erste Online-Partie zu Ende | Finish your first online game |
+| `heft_1` … `heft_4` (ab M7) | Löse alle Rätsel im Heft 1 … 4 | Solve all puzzles in book 1 … 4 |
+| `tag_7` (ab M7) | Löse 7 Tagesrätsel | Solve 7 daily puzzles |
+
+| Zahl (`stats`) | Bezeichnung de / en |
+| --- | --- |
+| `partien` | Partien / Games |
+| `siege` | Siege / Wins |
+| `kaestchen` | Kästchen gesamt / Boxes total |
+| `hoechste_ki` | Höchste besiegte KI-Stufe / Highest AI beaten |
+| `laengste_kette` | Längste Kette in einem Zug / Longest chain in one turn |
+| `raetsel` (ab M7) | Gelöste Rätsel / Puzzles solved |
+| `sterne` (ab M7) | Sterne / Stars |
+
+Partien mit Rückgängig zählen für keinen Erfolg und keine Zahl außer `partien`. Die Erfolge für Rätsel stehen erst ab M7 in der Datei, damit Version 1 keine unerreichbaren Erfolge zeigt. Vor jedem Release prüft `tools/check-progress.mjs` eine Beispieldatei aus dem Spiel.
 
 ## 10. Cloudflare-Free-Plan: Limits und Folgen
 
@@ -583,7 +621,7 @@ new_sqlite_classes = ["GameRoom", "Gate"]
 - `id: kaesekaestchen`, `type: pwa`, Kategorie `denken` oder `strategie`, `orientation: any`, `durationMin: 10`, `offline: true`, `ageRating.usk: 0`, `isOwnTitle: true`, `hasDemoOrLite: false`.
 - `web.allowedHosts`: nur der Spiel-Host (Seite und Server unter derselben Adresse).
 - `saveInfo`: „Spielstand nur auf diesem Gerät; Online-Partien liegen bis 7 Tage nach Ende auf dem Spielserver.“
-- `truegamesProgress: true`, sobald `localStorage['truegames.progress']` im Format v1 geschrieben wird.
+- `truegamesProgress: true`; das Spiel schreibt `truegames.progress` v1 ab Version 1 (Abschnitt 9).
 
 ## 13. Tests und Meilensteine
 
@@ -598,6 +636,7 @@ new_sqlite_classes = ["GameRoom", "Gate"]
 | Sprachen | gleiche Schlüssel in `de.json` und `en.json`, kein fest eingebauter Text, Screenshots in beiden Sprachen | `node --test`, Playwright |
 | Transporte | dieselbe Testfolge gegen `LocalRoom` und `RemoteRoom` | Vitest |
 | End-to-End | lokal und online spielen, Form zeichnen, Touch-Emulation, Verbindungsabbruch | Playwright |
+| Fortschritt | geschriebene `truegames.progress` besteht `tools/check-progress.mjs` | Node |
 | Datenschutz | nur eigener Host, keine Cookies, Namen lokaler Partien verlassen das Gerät nicht; Namensregeln und Sperrliste | Playwright-Netzwerkprüfung, `node --test` |
 | Offline | Start ohne Netz nach erstem Besuch | Playwright, Service Worker |
 
@@ -655,7 +694,7 @@ Die Hefte führen die Strategie Schritt für Schritt ein. Jedes Heft beginnt mit
 ### Daten und Fortschritt
 
 - `kk.v1.puzzles`: gelöste Rätsel mit Sternen, Datum des letzten Tagesrätsels, eigene Rätsel.
-- `truegames.progress`: gelöste Rätsel zählen mit, sobald das Format v1 bekannt ist.
+- `truegames.progress`: Erfolge `heft_1` … `heft_4`, `tag_7` und die Zahlen `raetsel` und `sterne` kommen mit M7 dazu.
 - Datenformat eines Rätsels: `{ id, shape: { w, h, cells }, edges, boxes, toMove, zugzwang, goal: { type: 'win' | 'atLeast', n } }`. So passt es später auch zum Teilen per Code.
 
 ### Was Version 1 dafür vorbereitet
@@ -682,9 +721,9 @@ Die Hefte führen die Strategie Schritt für Schritt ein. Jedes Heft beginnt mit
 - Deutsch und Englisch von Anfang an.
 - Rätsel „Gewinne von hier aus“ ist das erste Feature nach Version 1.
 - Dieses Dokument liegt in `truegames-core` unter `docs/design.md`.
+- `truegames.progress` v1: Erfolge und Zahlen wie in Abschnitt 9; das Format beschreibt `docs/progress.md` in `truegames-catalog`.
 
 **Offen**
 
 - [ ] Stufe 2 der Anmeldung (TrueGames-Konto mit Google, Microsoft und GitHub): gewünscht, und wenn ja, ab wann? Bis dahin gilt Stufe 1 mit Zugangslink.
-- [ ] Format von `truegames.progress` v1: angefragt bei der TrueGames-Session; sie soll es auch in die TrueGames-Doku aufnehmen.
 - [ ] Dokumentationsformat für alle Repos: arc42 als Gliederung. ASD-STE100 ist eine Norm nur für Englisch. Sollen die Dokumente auf Englisch nach STE100 entstehen, oder auf Deutsch mit Schreibregeln nach dem Vorbild von STE100?
