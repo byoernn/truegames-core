@@ -380,6 +380,16 @@ export function createIdWorker({ fetchImpl } = {}) {
           // Nur das Formular an GitHub; die CSP erlaubt dafür form-action github.com.
           return html(githubSetupPage(lang, { origin: url.origin, state: randomId(16) }), 200, { 'content-security-policy': CSP.replace("form-action 'self'", "form-action https://github.com") });
         }
+        if (p === '/setup/github/convert' && req.method === 'POST') {
+          // Nur für den Betrieb: löst den Manifest-Code bei GitHub ein. Schlüssel: HMAC(ID_SECRET, 'setup').
+          if (!safeEqual(req.headers.get('x-setup-key') || '', await hmacB64(c.secret, 'setup'))) return json({ error: 'forbidden' }, 403);
+          const { code } = await req.json().catch(() => ({}));
+          if (!/^[\w-]{8,64}$/.test(code || '')) return json({ error: 'bad_request' }, 400);
+          const r = await (fetchImpl || fetch)(`https://api.github.com/app-manifests/${code}/conversions`, { method: 'POST', headers: { accept: 'application/vnd.github+json', 'user-agent': 'truegames-id' } });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.client_id) return json({ error: 'github', status: r.status, message: d.message || null }, 502);
+          return json({ slug: d.slug, owner: d.owner?.login, client_id: d.client_id, client_secret: d.client_secret });
+        }
         if (p === '/setup/github/done') {
           const code = url.searchParams.get('code') || '';
           return /^[\w-]{8,64}$/.test(code) ? html(githubSetupDone(lang, code)) : new Response('not found', { status: 404 });

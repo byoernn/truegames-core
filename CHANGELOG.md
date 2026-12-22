@@ -3,7 +3,7 @@
 ## 0.4.3 – 22.12.2026
 
 - Frist: Auch Partien nur mit Angemeldeten enden nach 7 Tagen ohne Zug (Entscheidung des Inhabers). Auslagern entfällt für Version 1.
-- `truegames-id`: Einrichtungsseite `/setup/github`. Sie legt mit einem Klick eine GitHub App aus einem Manifest an (ohne Rechte, nur Nutzer-ID). `/setup/github/done` zeigt den Einmal-Code für die Umwandlung in Client-ID und Secret.
+- `truegames-id`: Einrichtungsseite `/setup/github`. Sie legt mit einem Klick eine GitHub App aus einem Manifest an (ohne Rechte, nur Nutzer-ID). `/setup/github/done` zeigt den Einmal-Code; `/setup/github/convert` (geschützt mit einem Schlüssel aus `ID_SECRET`) löst ihn bei GitHub ein, weil die Session GitHub dafür nicht direkt erreicht. GitHub-Anmeldung live.
 
 ## 0.4.2 – 22.12.2026
 
