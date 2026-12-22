@@ -1,8 +1,8 @@
 # TrueGames CoreService – Architektur
 
-Stand: 22.12.2026 · Status: Entwurf · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: abgenommen (M0) · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
-Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [spiele/kaesekaestchen.md](spiele/kaesekaestchen.md).
+Dieses Dokument beschreibt den Online-Kern für TrueGames-Spiele und den Anmeldedienst `truegames-id`. Das erste Spiel auf dem Kern ist Käsekästchen. Seine Regeln, Bildschirme und KI beschreibt [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md).
 
 ## 1. Einführung und Ziele
 
@@ -45,7 +45,7 @@ Lokale Partien laufen ohne Server und ohne Anmeldung. Online-Partien gibt es mit
 
 ### Organisatorisch
 
-- Repos: `truegames-core` (Kern und `truegames-id`), ein Repo pro Spiel, zum Beispiel `kaesekaestchen`.
+- Repos: `truegames-core` (Kern und `truegames-id`), ein Repo pro Spiel, zum Beispiel `byoernn/kaesekaestchen`.
 - Repos anlegen, committen, pushen und Cloudflare ändern nur auf ausdrückliche Anweisung des Inhabers.
 - Versionen des Kerns als Git-Tags nach SemVer (`v0.1.0`).
 

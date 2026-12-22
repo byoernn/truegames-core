@@ -7,7 +7,7 @@ Gemeinsamer Online-Kern für die TrueGames-Spiele. Jedes Spiel betreibt eine eig
 - Spontan-Partien: Gäste spielen ohne Konto und ohne App, nur über den Einladungslink.
 - Kein Tracking, keine Fremd-Hosts, Deutsch und Englisch.
 
-Status: Design. Noch kein Code.
+Status: Design abgenommen (M0). Noch kein Code.
 
 ## Dokumentation
 

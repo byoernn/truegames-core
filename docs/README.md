@@ -5,7 +5,7 @@ Stand: 22.12.2026
 | Datei | Inhalt |
 | --- | --- |
 | [architektur.md](architektur.md) | Architektur von Kern und `truegames-id` nach arc42 |
-| [spiele/kaesekaestchen.md](spiele/kaesekaestchen.md) | Spielbeschreibung Käsekästchen, zieht später ins Repo `kaesekaestchen` um |
+| [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md) | Spielbeschreibung Käsekästchen, im Repo `kaesekaestchen` |
 | [schreibregeln.md](schreibregeln.md) | Aufbau und Schreibregeln für die Doku aller TrueGames-Repos |
 
 ## Offene Punkte
