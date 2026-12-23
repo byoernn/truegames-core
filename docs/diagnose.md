@@ -221,6 +221,15 @@ Stand der Cloudflare-Dokumentation vom 22.12.2026:
 - Ein einzelner Log-Eintrag darf höchstens 256 KB groß sein.
 - Die Abfrage-API erlaubt 1.200 Anfragen pro 5 Minuten.
 
+### 6.4 Liste der Spiele (`SERVICES`)
+
+`truegames-diag` ist ein eigenständiger Dienst. Jedes Spiel spricht ihn selbst an, über ein eigenes Service Binding `DIAG`. Der Collector nimmt nur Einträge von Spielen an, die in `SERVICES` in `diag/wrangler.toml` stehen. Für die App gilt zusätzlich `truegames-app`.
+
+- Die Liste gilt für beide Wege: `POST /v1/logs` (App) und RPC `DiagService.ingest` (Spiele).
+- Ein neues Spiel schaltet der Inhaber bewusst frei. Dafür kommt die Spiel-ID in `SERVICES`, und `truegames-diag` wird neu deployt (eine neue Patch-Version des Kerns).
+- Das Spiel richtet seine Seite selbst ein: Route `POST /api/v1/diag` mit `handleDiag()` aus `truegames-core/server`, Service Binding `DIAG` auf `truegames-diag` (Entrypoint `DiagService`) und das Secret `TG_SALT`.
+- Ein Spiel, das nicht in der Liste steht, bekommt `400 bad_service`.
+
 ## 7. Datei-Export (offline)
 
 - Der Inhalt ist derselbe wie beim Versand: ein `ExportLogsServiceRequest` mit allen LogRecords des Puffers, nach der Schwärzung.
@@ -293,6 +302,12 @@ Die ursprünglichen Fragen:
 3. Aufbewahrung höchstens 7 Tage. Cloudflare lässt keine kürzere Frist zu. Reicht das?
 4. Lese-Token: Der vorhandene API-Token darf die Logs schon lesen (geprüft am 22.12.2026). Besser ist ein eigener Token, der nur Workers Observability lesen darf. Legst du ihn an, oder nutzen wir vorerst den vorhandenen?
 5. Automatisches Ausschalten nach 24 Stunden. Passt das?
+
+### Entscheidung vom 23.12.2026: Liste der Spiele bleibt
+
+Vorschlag war, die Liste nur noch für die App zu prüfen und Einträge über Service Bindings ohne Liste anzunehmen. Dann bräuchte ein neues Spiel keine Änderung am Kern.
+
+Entscheidung des Inhabers: Die Liste bleibt für beide Wege (Kapitel 6.4). `truegames-diag` ist ein eigenständiger Dienst, den die Spiele selbst ansprechen. Jedes Spiel wird bewusst freigeschaltet. Das passt besser zur Architektur.
 
 ## Glossar
 
