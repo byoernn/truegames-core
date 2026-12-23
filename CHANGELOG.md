@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.8.1 – 23.12.2026
+
+- `truegames-diag`: Driftholm (`driftholm`) in `SERVICES`.
+
 ## 0.8.0 – 23.12.2026
 
 - Neu: `saveFile({ name, mime, data })` und `openFile({ accept, as })` in `truegames-core/client` und `truegames-core/files` (E23, Kapitel 8.9). Im Browser speichert `saveFile` per Blob-Download. In der TrueGames-App (`window.TrueGames.apiVersion >= 2`) übergibt es die Datei als Nachricht `saveFile` an die App und wartet auf `saveFileResult`. Grenzen wie in der App: 5 MB, drei MIME-Typen, Name nur aus einfachen Zeichen.
