@@ -1,5 +1,6 @@
 // Diagnose im Browser (docs/diagnose.md, Kapitel 5 und 7). Standardmäßig aus.
 // Bei ausgeschalteter Diagnose tun log() und metric() nichts, und es gibt keine globalen Handler.
+import { saveFile, appBridge } from './files.js';
 import { makeRecord, makeRequest, newRun, isRun, DIAG_LIMITS } from '../shared/diag.js';
 import { CORE_VERSION } from '../shared/engine.js';
 
@@ -188,19 +189,18 @@ export function createDiag({ service, version, endpoint = '/api/v1/diag', lang, 
     log(level, event, body, attrs) { push(level, event, body, attrs); },
     metric(name, value, unit) { push('INFO', 'metric', '', { 'truegames.metric.name': name, 'truegames.metric.value': value, 'truegames.metric.unit': unit }); },
     exportRequest,
-    /** Datei speichern. In der TrueGames-App gehen die Einträge an window.TrueGames. Liefert 'app', 'file' oder null. */
+    /**
+     * Datei speichern. Ab App-Version 2 (window.TrueGames.apiVersion >= 2) über saveFile an die App,
+     * in App-Version 1 gehen die Einträge als 'diag' an die App. Liefert 'app', 'file' oder null.
+     */
     exportFile() {
       const req = exportRequest();
       if (!req) return null;
+      const file = { name: `truegames-diag-${service}-${st.run}.json`, mime: 'application/json', data: JSON.stringify(req, null, 1) };
+      if (appBridge(win)) { saveFile(file, { win, timers }); return 'file'; }
       if (app()) { toApp(st.records); st.app = st.records.length; save(); return 'app'; }
-      const doc = win.document;
-      if (!doc || typeof win.Blob === 'undefined') return null;
-      const blob = new win.Blob([JSON.stringify(req, null, 1)], { type: 'application/json' });
-      const a = doc.createElement('a');
-      a.href = win.URL.createObjectURL(blob);
-      a.download = `truegames-diag-${service}-${st.run}.json`;
-      doc.body.appendChild(a); a.click(); a.remove();
-      timers.setTimeout?.(() => win.URL.revokeObjectURL(a.href), 5000);
+      if (!win.document || typeof win.Blob === 'undefined') return null;
+      saveFile(file, { win, timers });
       return 'file';
     },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },

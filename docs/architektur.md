@@ -626,6 +626,41 @@ Die Wahrheit einer Online-Partie liegt im SQLite-Speicher ihres `GameRoom`. Es g
 
 Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien brauchen nie ein Netz. Die Anmeldung und Online-Partien brauchen Netz.
 
+### 8.9 Dateien und TrueGames-App
+
+Spiele speichern und öffnen Dateien, zum Beispiel eine Sicherung, einen Export oder eine Diagnose-Datei. In der Android-WebView der TrueGames-App gehen Blob-Downloads (`a[download]` mit `createObjectURL`) nicht. Darum bietet der Kern zwei Funktionen in `truegames-core/client` und `truegames-core/files` (E23):
+
+```js
+import { saveFile, openFile } from 'truegames-core/files';
+const r = await saveFile({ name: 'sicherung.json', mime: 'application/json', data: text });
+// r: 'saved' | 'cancelled' | 'busy' | 'error' | 'sent' | 'too_large' (App), 'download' (Browser)
+const f = await openFile({ accept: '.json,application/json', as: 'text' });
+// f: { name, type, size, data } oder null
+```
+
+- `data` ist ein String (Text) oder ein `Uint8Array` (binär).
+- Ohne App gilt der Blob-Download wie bisher.
+- `openFile` nutzt `input[type=file]`. Das geht im Browser und in der App.
+- `saveFile` bereinigt den Namen: nur `A-Z a-z 0-9 . _ -` und Leerzeichen, höchstens 100 Zeichen, ohne führenden Punkt. Andere Zeichen werden zu `-`.
+
+**Vertrag mit der App (apiVersion 2), abgestimmt mit der App-Session am 22.12.2026:**
+
+| Richtung | Nachricht (JSON-String) | Bedeutung |
+| --- | --- | --- |
+| Spiel → App | `{ type: 'saveFile', id, name, mime, encoding: 'utf8' \| 'base64', data }` | Datei speichern. `id` hat höchstens 64 Zeichen. |
+| App → Spiel | `{ type: 'saveFileResult', id, ok: true }` oder `{ type: 'saveFileResult', id, ok: false, error }` | Antwort über den `replyProxy`. `error` ist `cancelled`, `too_large`, `bad_request`, `busy` oder `write_failed`. Der Kern versteht auch `{ type: 'saveFileResult', id, result: 'saved' \| 'cancelled' \| 'error' }`. |
+| Spiel → App | `{ type: 'diag', records }` | Diagnose (docs/diagnose.md). Die App verwirft sie stumm, wenn ihr Diagnosemodus aus ist. |
+
+- Die App stellt `window.TrueGames` mit `apiVersion: 2` immer bereit, nur für ihre eigenen Origins (https) und nur im Hauptframe.
+- Die App öffnet für `saveFile` den Dialog „Speichern unter“ (`ACTION_CREATE_DOCUMENT`). Die Person wählt den Ort, die App schreibt die Datei.
+- Andere MIME-Typen lehnt die App ab, damit kein Spiel ausführbare Dateien wie `.apk` ablegt.
+- Läuft schon ein Speichern-Dialog oder eine Dateiauswahl, lehnt die App ein weiteres `saveFile` sofort ab.
+- Grenzen der App: höchstens 5 MB nach Dekodierung (Nachricht bis 7 MB). `mime` nur `application/json`, `text/plain` oder `application/octet-stream`. Höchstens ein Dialog zur selben Zeit, sonst `busy`. Höchstens 10 Nachrichten pro Sekunde, `diag` bis 64 KB.
+- Der Kern prüft die Grenzen vorher: über 5 MB gibt `saveFile` sofort `'too_large'` zurück, andere MIME-Typen sendet er als `application/octet-stream`.
+- Für `openFile` öffnet die App über `WebChromeClient.onShowFileChooser` den Dialog `ACTION_OPEN_DOCUMENT`. Die Typen kommen aus `accept`, ohne `accept` gilt `*/*`. Nur eine Datei.
+- Die App setzt kein Zeitlimit. Der Kern wartet höchstens 10 Minuten und gibt dann `'sent'` zurück, damit kein Promise ewig offen bleibt.
+- `diag.exportFile()` nutzt ab apiVersion 2 `saveFile`. In apiVersion 1 gehen die Einträge wie bisher als `diag` an die App.
+
 ## 9. Architekturentscheidungen
 
 | Nr. | Datum | Entscheidung | Begründung | Verworfen |
@@ -652,6 +687,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | E22 | 22.12.2026 | Zweiter Faktor: Passkey oder Authenticator-App (TOTP), dazu Wiederherstellungscodes. Pro Konto wählbar „Zweiter Schritt bei jeder Anmeldung“; heikle Aktionen verlangen immer eine Bestätigung der letzten 10 Minuten | Wunsch des Inhabers. TOTP geht in jedem Browser, auch ohne Passkey-Unterstützung (z. B. Ecosia auf Android). Push-Bestätigung über eine App braucht eine eigene App und einen Push-Dienst | Nur Passkeys; SMS (unsicher, braucht Telefonnummer); Push-Bestätigung |
 | E21 | 22.12.2026 | Diagnose über einen zentralen Mini-Collector `truegames-diag` (OTLP/HTTP JSON → Workers Logs), Spiele per Service Binding, standardmäßig aus (docs/diagnose.md) | Ein Ort für alle Diagnosedaten, kein fremder Host im Browser, Free-Plan | Logs je Spiel-Worker; externes Backend |
 | E20 | 22.12.2026 | Anmeldeseite ohne stilles Weiterleiten: mit Sitzung „Weiter als …“ plus alle Wege | Die Person wählt bei jeder Anmeldung selbst; ein anderes Konto bleibt erreichbar | Mit Sitzung direkt zurück zum Spiel |
+| E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
 
 ## 10. Qualitätsanforderungen
 
@@ -707,6 +743,7 @@ Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien bra
 | Bestätigung | Prüfung mit dem zweiten Faktor vor einer heiklen Aktion; gilt 10 Minuten. Ohne zweiten Faktor: erneute Anmeldung beim eigenen Anbieter |
 | Heikle Aktion | Änderung am Konto: löschen, Anmeldungen oder Passkeys hinzufügen oder entfernen, Benutzername, Einstellungen zum zweiten Faktor |
 | TOTP | Zeitbasierter Einmal-Code aus einer Authenticator-App (RFC 6238, 6 Ziffern, 30 Sekunden) |
+| `saveFile` | Funktion des Kerns zum Speichern einer Datei; im Browser als Download, in der App über `window.TrueGames` |
 | Wiederherstellungscode | Einmal gültiger Code für den Fall, dass Passkey und Authenticator-App fehlen; 10 Stück, nur als Hash gespeichert |
 | Zweiter Faktor | Passkey oder Authenticator-App (TOTP). Mit „Zweiter Schritt bei jeder Anmeldung“ verlangt das Konto ihn nach jeder Anmeldung über einen Anbieter |
 | Benutzername | Selbst gewählter Name im Konto (1 bis 16 Zeichen, gefiltert). Spiele erhalten ihn bei der Anmeldung und entscheiden selbst, wie sie ihn nutzen |

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.8.0 – 23.12.2026
+
+- Neu: `saveFile({ name, mime, data })` und `openFile({ accept, as })` in `truegames-core/client` und `truegames-core/files` (E23, Kapitel 8.9). Im Browser speichert `saveFile` per Blob-Download. In der TrueGames-App (`window.TrueGames.apiVersion >= 2`) übergibt es die Datei als Nachricht `saveFile` an die App und wartet auf `saveFileResult`. Grenzen wie in der App: 5 MB, drei MIME-Typen, Name nur aus einfachen Zeichen.
+- `createDiag().exportFile()` nutzt ab App-Version 2 `saveFile`.
+
 ## 0.7.5 – 22.12.2026
 
 - `truegames-diag`: Stack & Siege (`stack-td`) und Polimetris (`polimetris`) in `SERVICES`.

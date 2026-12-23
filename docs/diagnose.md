@@ -237,7 +237,7 @@ Stand der Cloudflare-Dokumentation vom 22.12.2026:
 - Grenzen in der App: höchstens 64 KB je Nachricht und 10 Nachrichten pro Sekunde. Die App nimmt nur Attribute aus der Liste in 3.4. Die Resource setzt die App selbst (`service.name` = Spiel-ID, `session.id`) und überschreibt Angaben des Spiels zu Gerät und App.
 - Die App hängt die Einträge an ihr eigenes Protokoll an. So enthält eine App-Datei beides: App und Spiel.
 
-`diag.exportFile()` und das laufende Protokoll prüfen `window.TrueGames?.apiVersion`. Gibt es das Objekt, sendet das Modul seine LogRecords zusätzlich an die App. Ohne Objekt nutzt das Modul den Blob-Download.
+Ab apiVersion 2 speichert `diag.exportFile()` die Datei über `saveFile` (docs/architektur.md, Kapitel 8.9). `diag.exportFile()` und das laufende Protokoll prüfen `window.TrueGames?.apiVersion`. Gibt es das Objekt, sendet das Modul seine LogRecords zusätzlich an die App. Ohne Objekt nutzt das Modul den Blob-Download.
 
 ## 8. TrueGames-App
 

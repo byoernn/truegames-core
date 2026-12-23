@@ -1,6 +1,6 @@
 {
   "name": "truegames-core",
-  "version": "0.7.5",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "TrueGames CoreService: Partie-Ablauf, Client-Bibliothek, Online-Server, Testkit",
@@ -13,7 +13,8 @@
     "./server": "./src/server/index.js",
     "./protocol": "./src/shared/protocol.js",
     "./auth": "./src/client/auth.js",
-    "./diag": "./src/shared/diag.js"
+    "./diag": "./src/shared/diag.js",
+    "./files": "./src/client/files.js"
   },
   "files": [
     "diag",
