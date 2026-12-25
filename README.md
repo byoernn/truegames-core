@@ -16,3 +16,7 @@ npm test   # Kern-Tests und Testkit am Beispiel-Plugin
 ## Dokumentation
 
 Siehe [docs/README.md](docs/README.md). Die Doku folgt arc42 und den Schreibregeln in [docs/schreibregeln.md](docs/schreibregeln.md). Diese Regeln gelten für alle TrueGames-Repos.
+
+## Lizenz
+
+© 2026 byoernn. Der Code und die eigenen Inhalte stehen unter der [GNU General Public License 3.0](LICENSE). Ausgenommen ist fremder Code in `id/src/vendor/`: Er behält seine eigene Lizenz.

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "TrueGames CoreService: Partie-Ablauf, Client-Bibliothek, Online-Server, Testkit",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "exports": {
     "./client": "./src/client/index.js",
     "./shared": "./src/shared/engine.js",
