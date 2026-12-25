@@ -390,6 +390,8 @@ src/shared/   Nachrichtenschemas, Namensprüfung mit Sperrliste, Reaktionen
 id/           Worker truegames-id: Anmeldeseite, Anbieter, Passkeys, Account, LoginIndex
 testkit/      Konformitätstests für Plugins, gemeinsame Tests für beide Transporte, Fake-Uhr
 examples/     Mini-Plugin (Zahlenraten) als Referenz
+templates/    Vorlage für den Service Worker eines Spiels
+tools/        Prüfung von Version und Fingerabdrücken, als Kopie für die Spiele
 docs/         diese Dokumentation
 test/         Tests des Kerns
 ```
@@ -629,6 +631,8 @@ Die Wahrheit einer Online-Partie liegt im SQLite-Speicher ihres `GameRoom`. Es g
 
 Das Spiel ist eine PWA. Der Service Worker cacht alle Assets. Lokale Partien brauchen nie ein Netz. Die Anmeldung und Online-Partien brauchen Netz.
 
+Eine neue Version übernimmt er erst, wenn jede Datei zu ihrem Fingerabdruck passt (E26). Ablauf und Einbau: [versionen.md](versionen.md), „Update nur mit passenden Dateien“.
+
 ### 8.9 Dateien und TrueGames-App
 
 Spiele speichern und öffnen Dateien, zum Beispiel eine Sicherung, einen Export oder eine Diagnose-Datei. In der Android-WebView der TrueGames-App gehen Blob-Downloads (`a[download]` mit `createObjectURL`) nicht. Darum bietet der Kern zwei Funktionen in `truegames-core/client` und `truegames-core/files` (E23):
@@ -745,6 +749,7 @@ await auth.deleteSave();
 | E20 | 22.12.2026 | Anmeldeseite ohne stilles Weiterleiten: mit Sitzung „Weiter als …“ plus alle Wege | Die Person wählt bei jeder Anmeldung selbst; ein anderes Konto bleibt erreichbar | Mit Sitzung direkt zurück zum Spiel |
 | E24 | 25.12.2026 | Spielstände überstehen Updates: Der Kern speichert den Zustand einer Partie zur Zugliste, `migrate` im Plugin, `createStore` mit Version (Kapitel 8.10) | Wunsch des Inhabers. Nur aus Zügen aufgebaut, war eine Partie nach einer Regeländerung verloren | Alte Regelversionen im Plugin behalten |
 | E25 | 25.12.2026 | Eine Speicherdatei pro Konto und Spiel im Gate, Inhalt für den Kern unlesbar (Kapitel 8.11) | Wunsch des Inhabers: Das Spiel erzeugt die Datei, der Kern legt sie nur ab. Passt für jedes Spiel, ohne neue Bindung | Abgleich einzelner Werte im Kern; ein eigenes Durable Object pro Konto |
+| E26 | 25.12.2026 | Der Service Worker übernimmt eine Version nur, wenn alle Dateien zu ihren Fingerabdrücken passen. Werkzeug und Vorlage liegen im Kern, jedes Spiel hat eine Kopie | Cloudflare lieferte nach einem Deploy kurz gemischte Fassungen (Polimetris Puzzles 0.9.0) | Nur `cache: 'reload'`: umgeht nur den Browser-Cache; Dateinamen mit Prüfsumme: braucht in jedem Spiel einen Build |
 | E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
 
 ## 10. Qualitätsanforderungen
@@ -782,6 +787,7 @@ await auth.deleteSave();
 
 | Begriff | Bedeutung |
 | --- | --- |
+| Fingerabdruck | Gekürzte SHA-256-Prüfsumme einer Datei in `sw.js`. Damit erkennt der Service Worker die richtige Fassung |
 | Partie | Ein Spiel von Anfang bis Ende, lokal oder online |
 | Lokale Partie | Partie ohne Einladen-Sitz, läuft nur auf einem Gerät |
 | Online-Partie | Partie mit mindestens einem Einladen-Sitz |

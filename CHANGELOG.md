@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.11.0 – 25.12.2026
+
+Update nur mit passenden Dateien (E26, `docs/versionen.md`).
+- Neue Regel für alle Spiele: Der Service Worker übernimmt eine Version erst, wenn jede Datei zu ihrem Fingerabdruck passt. Kurz nach einem Deploy liefert Cloudflare einzelne Dateien noch in der alten Fassung.
+- Neu: `tools/sw-hashes.mjs` schreibt die Fingerabdrücke, prüft sie vor dem Release und vergleicht nach dem Deploy die Live-Adresse.
+- Neu: `templates/sw.js`, Vorlage für den Service Worker eines Spiels.
+- Der Kern selbst ändert sich nicht. Spiele übernehmen beide Dateien als Kopie.
+
 ## 0.10.0 – 25.12.2026
 
 Speicherdatei im Konto (E25, Kapitel 8.11).
