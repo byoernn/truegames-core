@@ -1,6 +1,6 @@
 // LocalRoom: Partie nur auf diesem Gerät. Sitze „Hier“ und „KI“, kein Netz.
 // Gleiche Schnittstelle wie RemoteRoom (ab M4).
-import { createMatch, apply, replay, activeSeats, viewOf } from '../shared/engine.js';
+import { createMatch, apply, resume, undoable, activeSeats, viewOf } from '../shared/engine.js';
 import { randomSeed } from '../shared/rng.js';
 import { emitter } from './emitter.js';
 
@@ -42,13 +42,13 @@ export class LocalRoom {
   static restore(plugin, snapshot, deps) {
     if (!snapshot || snapshot.v !== 1) throw Object.assign(new Error('bad_snapshot'), { code: 'bad_snapshot' });
     if (snapshot.plugin?.id !== plugin.id) throw Object.assign(new Error('bad_snapshot'), { code: 'bad_snapshot' });
-    return new LocalRoom(plugin, replay(plugin, snapshot), deps);
+    return new LocalRoom(plugin, resume(plugin, snapshot), deps);
   }
 
-  /** Speicherbarer Stand: Optionen, Sitze, Startwert, Zugliste. */
+  /** Speicherbarer Stand: Optionen, Sitze, Startwert, Zugliste und Zustand. Der Zustand übersteht ein Update der Regeln. */
   snapshot() {
-    const { v, core, plugin, options, seats, seed, history, seq } = this.match;
-    return { v, core, plugin, options, seats, seed, history, seq };
+    const { v, core, plugin, options, seats, seed, history, seq, state, base } = this.match;
+    return { v, core, plugin, options, seats, seed, history, seq, state, ...(base ? { base } : {}) };
   }
 
   get seats() { return this.match.seats; }
@@ -88,9 +88,7 @@ export class LocalRoom {
 
   /** Kann „Rückgängig“ gerade etwas zurücknehmen? */
   canUndo() {
-    if (typeof this.plugin.undo !== 'function') return false;
-    const n = this.plugin.undo(this.match.state, this.match.history, { own: this.mine, mode: 'local' });
-    return Number.isInteger(n) && n > 0;
+    return undoable(this.plugin, this.match, { own: this.mine, mode: 'local' }) > 0;
   }
 
   /** KI anhalten (z. B. Ergebnis ansehen) und wieder starten. */

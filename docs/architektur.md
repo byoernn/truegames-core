@@ -120,6 +120,7 @@ export default {
   setup({ options, seats, rng }) { return state },
   activeSeats(state) { return [seat] },                         // Liste: später gleichzeitige Züge möglich
   move(state, seat, move, { rng }) { return { state, events } | { error: 'edge_taken' } },
+  migrate({ state, options }, from) { return { state, options } }, // optional: Zustand der Regelversion from umstellen (Kapitel 8.10)
   undo(state, history, { own, mode }) { return count },         // optional: wie viele Einträge „Rückgängig“ entfernt (0 = nicht erlaubt)
   removeSeat(state, seat) { return state },                     // Aufgeben
   result(state) { return null | { ranking: [[seat]], scores: {}, reason } },
@@ -133,7 +134,7 @@ export default {
 };
 ```
 
-Rückgängig: Der Kern fragt `undo` nach der Zahl der Einträge. `own` sind die Sitze des Geräts, `mode` ist `local` oder `online`. Dann baut der Kern den Stand aus Startwert und gekürzter Zugliste neu auf. Das Plugin muss dafür keinen Zustand zurückrechnen.
+Rückgängig: Der Kern fragt `undo` nach der Zahl der Einträge. `own` sind die Sitze des Geräts, `mode` ist `local` oder `online`. Dann baut der Kern den Stand aus Startwert und gekürzter Zugliste neu auf. Das Plugin muss dafür keinen Zustand zurückrechnen. Nach einem Update der Regeln kann die Partie einen neuen Ausgangspunkt haben. „Rückgängig“ geht dann nur bis dorthin (Kapitel 8.10).
 
 Der Kern erledigt: Sitze mit den Typen Hier, KI und Einladen, Farben, Gastgeber, Start, die fortlaufende Zugnummer `seq`, KI-Züge, Aufgeben und Markieren als aufgegeben, Rückgängig, Speichern nach jedem Zug, `view` pro Person, Ende, Auslagern, Wiederherstellen und Löschen. Wenn das Plugin eine Ausnahme wirft, lehnt der Kern den Zug ab.
 
@@ -157,7 +158,7 @@ const room = await core.createRoom({
 room.on('state', render);
 room.move(0, { e: 17 });       // KI-Sitze ziehen selbst: lokal im Web Worker, online im DO
 room.start();                  // KI anstoßen
-save(room.snapshot());         // Optionen, Sitze, Startwert, Zugliste
+save(room.snapshot());         // Optionen, Sitze, Startwert, Zugliste, Zustand
 // später: core.restoreRoom(snapshot), room.undo(), room.resign(seat), room.rematch()
 ```
 
@@ -661,6 +662,41 @@ const f = await openFile({ accept: '.json,application/json', as: 'text' });
 - Die App setzt kein Zeitlimit. Der Kern wartet höchstens 10 Minuten und gibt dann `'sent'` zurück, damit kein Promise ewig offen bleibt.
 - `diag.exportFile()` nutzt ab apiVersion 2 `saveFile`. In apiVersion 1 gehen die Einträge wie bisher als `diag` an die App.
 
+### 8.10 Spielstände und Updates
+
+Ein Update des Spiels löscht den `localStorage` nicht. Zwei Dinge können trotzdem verloren gehen: eine laufende Partie, wenn sich die Regeln ändern, und gespeicherte Daten, wenn sich ihr Format ändert (E24).
+
+**Laufende Partien, lokal und online.** Der Kern speichert zur Zugliste den Zustand mit. `resume` in `src/shared/engine.js` setzt eine Partie so fort:
+
+1. Der Kern spielt die Züge nach. Kommt der gespeicherte Zustand heraus, geht die Partie normal weiter.
+2. Sonst gilt der gespeicherte Zustand. Hat das Plugin eine neue `version` und die Funktion `migrate`, stellt `migrate` ihn vorher um. Der Zustand wird zum Ausgangspunkt (`base`). „Rückgängig“ geht nur bis dorthin.
+3. Fehlt `migrate` und hat der Zustand andere Felder als der nachgespielte, gilt der nachgespielte.
+
+Regeln für Plugins:
+
+- Ändern sich Regeln oder Zustand, muss `version` steigen.
+- Bekommt der Zustand andere Felder oder eine andere Bedeutung, sollte das Plugin `migrate` anbieten. `from` ist die alte Regelversion oder `null`, wenn sie unbekannt ist (Online-Partien vor v0.9.0).
+
+**Gespeicherte Daten auf dem Gerät.** `createStore` hält alle Werte eines Spiels unter einem Präfix und einer gemeinsamen Version:
+
+```js
+import { createStore } from 'truegames-core/store';
+const store = createStore({
+  prefix: 'kk.v1.',
+  version: 2,                                   // Daten ohne Version gelten als 1
+  migrate: { 2: (d) => ({ ...d, settings: { ...d.settings, sound: true } }) }, // alle Werte von 1 auf 2
+  defaults: { settings: { sound: true } },      // gilt auch bei null und unlesbaren Daten
+  onProblem: (code) => announce(t(`store.${code}`)), // 'full', 'blocked', 'newer', 'migrate_failed'
+});
+store.get('settings'); store.set('settings', s); // set liefert false, wenn nichts gespeichert ist
+```
+
+- Die Umstellung läuft beim Anlegen und ganz oder gar nicht. Scheitert sie, bleiben die alten Daten unverändert.
+- Die Rückfallkopie `$backup` enthält den Stand vor der letzten Umstellung. `store.backup()` liest sie.
+- Bei `status` `'failed'` oder `'newer'` liest und schreibt der Speicher nichts. Das Spiel läuft mit Standardwerten. Eine korrigierte Version kann die Daten danach umstellen.
+- `'newer'` heißt: Die Daten stammen von einer neueren Version, zum Beispiel aus einem zweiten Tab. Die alte Version überschreibt sie nicht.
+- Eine Sicherung als Datei ist nicht Teil davon. Dafür gibt es `saveFile` und `openFile` (Kapitel 8.9).
+
 ## 9. Architekturentscheidungen
 
 | Nr. | Datum | Entscheidung | Begründung | Verworfen |
@@ -687,6 +723,7 @@ const f = await openFile({ accept: '.json,application/json', as: 'text' });
 | E22 | 22.12.2026 | Zweiter Faktor: Passkey oder Authenticator-App (TOTP), dazu Wiederherstellungscodes. Pro Konto wählbar „Zweiter Schritt bei jeder Anmeldung“; heikle Aktionen verlangen immer eine Bestätigung der letzten 10 Minuten | Wunsch des Inhabers. TOTP geht in jedem Browser, auch ohne Passkey-Unterstützung (z. B. Ecosia auf Android). Push-Bestätigung über eine App braucht eine eigene App und einen Push-Dienst | Nur Passkeys; SMS (unsicher, braucht Telefonnummer); Push-Bestätigung |
 | E21 | 22.12.2026 | Diagnose über einen zentralen Mini-Collector `truegames-diag` (OTLP/HTTP JSON → Workers Logs), Spiele per Service Binding, standardmäßig aus (docs/diagnose.md) | Ein Ort für alle Diagnosedaten, kein fremder Host im Browser, Free-Plan | Logs je Spiel-Worker; externes Backend |
 | E20 | 22.12.2026 | Anmeldeseite ohne stilles Weiterleiten: mit Sitzung „Weiter als …“ plus alle Wege | Die Person wählt bei jeder Anmeldung selbst; ein anderes Konto bleibt erreichbar | Mit Sitzung direkt zurück zum Spiel |
+| E24 | 25.12.2026 | Spielstände überstehen Updates: Der Kern speichert den Zustand einer Partie zur Zugliste, `migrate` im Plugin, `createStore` mit Version (Kapitel 8.10) | Wunsch des Inhabers. Nur aus Zügen aufgebaut, war eine Partie nach einer Regeländerung verloren | Alte Regelversionen im Plugin behalten |
 | E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
 
 ## 10. Qualitätsanforderungen
@@ -743,6 +780,9 @@ const f = await openFile({ accept: '.json,application/json', as: 'text' });
 | Bestätigung | Prüfung mit dem zweiten Faktor vor einer heiklen Aktion; gilt 10 Minuten. Ohne zweiten Faktor: erneute Anmeldung beim eigenen Anbieter |
 | Heikle Aktion | Änderung am Konto: löschen, Anmeldungen oder Passkeys hinzufügen oder entfernen, Benutzername, Einstellungen zum zweiten Faktor |
 | TOTP | Zeitbasierter Einmal-Code aus einer Authenticator-App (RFC 6238, 6 Ziffern, 30 Sekunden) |
+| Ausgangspunkt (`base`) | Zustand, bei dem eine Partie nach einer Regeländerung weitergeht. Frühere Züge lassen sich nicht zurücknehmen |
+| Umstellung | Anpassung gespeicherter Daten an das Format einer neuen Version |
+| Rückfallkopie | Stand der gespeicherten Daten vor der letzten Umstellung |
 | `saveFile` | Funktion des Kerns zum Speichern einer Datei; im Browser als Download, in der App über `window.TrueGames` |
 | Wiederherstellungscode | Einmal gültiger Code für den Fall, dass Passkey und Authenticator-App fehlen; 10 Stück, nur als Hash gespeichert |
 | Zweiter Faktor | Passkey oder Authenticator-App (TOTP). Mit „Zweiter Schritt bei jeder Anmeldung“ verlangt das Konto ihn nach jeder Anmeldung über einen Anbieter |

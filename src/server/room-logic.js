@@ -4,7 +4,7 @@
 // Sitze online:  { seat, kind: 'human' | 'ai', level?, name?, color, guestHash?, pid?, status: 'open' | 'active' | 'resigned' }
 // Ein Sitz gilt für ein Gerät mit passendem Sitz-Schlüssel (guestHash) und für jede Sitzung mit passendem pid.
 // Partie-Status: 'lobby' → 'running' → 'ended'
-import { createMatch, apply, replay, activeSeats, viewOf, chooseAi, normalizeSeats, PluginError } from '../shared/engine.js';
+import { createMatch, apply, resume, undoable, activeSeats, viewOf, chooseAi, normalizeSeats, PluginError } from '../shared/engine.js';
 import { checkName, sameName } from '../shared/names.js';
 import { parseClientMessage, REACTIONS, isCode } from '../shared/protocol.js';
 
@@ -57,18 +57,21 @@ export class RoomLogic {
     this.game = data.game;
     this.seats = data.seats;
     if (data.game.status !== 'lobby') {
-      this.match = replay(this.plugin, {
+      this.match = resume(this.plugin, {
         options: data.game.matchOptions,
         seats: data.game.matchSeats,
         seed: data.game.seed,
         history: data.moves.map((m) => m.entry),
         seq: data.game.seq,
+        state: data.game.state,
+        base: data.game.base,
+        plugin: { version: data.game.pluginVersion },
       });
     }
   }
 
   async #saveGame() {
-    const g = { ...this.game, seq: this.match?.seq ?? 0, state: this.match?.state ?? null, result: this.match?.result ?? null };
+    const g = { ...this.game, seq: this.match?.seq ?? 0, state: this.match?.state ?? null, result: this.match?.result ?? null, base: this.match?.base ?? null, pluginVersion: this.plugin.version };
     await this.store.saveGame(g);
   }
 
@@ -511,11 +514,7 @@ export class RoomLogic {
     const own = att?.seats ?? [];
     if (!this.match) return { status: g.status, seq: 0 };
     const viewer = own[0] ?? -1;
-    let canUndo = false;
-    if (typeof this.plugin.undo === 'function' && g.status === 'running' && own.length) {
-      const n = this.plugin.undo(this.match.state, this.match.history, { own, mode: 'online' });
-      canUndo = Number.isInteger(n) && n > 0;
-    }
+    const canUndo = g.status === 'running' && own.length > 0 && undoable(this.plugin, this.match, { own, mode: 'online' }) > 0;
     return {
       status: g.status,
       seq: this.match.seq,

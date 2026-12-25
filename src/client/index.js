@@ -8,6 +8,7 @@ export { LocalRoom } from './local-room.js';
 export { RemoteRoom, seatKeyStore } from './remote-room.js';
 export { createAuth, inAppWebView } from './auth.js';
 export { createDiag } from './diag.js';
+export { createStore } from './store.js';
 export { saveFile, openFile, appBridge, safeName, FILE_LIMIT } from './files.js';
 export { checkName, sameName, MAX_NAME } from '../shared/names.js';
 export { CORE_VERSION } from '../shared/engine.js';
@@ -51,12 +52,12 @@ export function createCore({ plugin, pluginUrl, room = {}, base = globalThis.loc
     myRemoteCodes() {
       return keyStore().codes();
     },
-    /** Gespeicherte lokale Partie wieder öffnen. */
     /** Online-Partien des Kontos auf allen Geräten (nur angemeldet). */
     async myAccountGames() {
       return auth ? auth.myGames() : [];
     },
     auth,
+    /** Gespeicherte lokale Partie wieder öffnen, auch nach einem Update der Regeln. */
     restoreRoom(snapshot) {
       return LocalRoom.restore(plugin, snapshot, deps);
     },

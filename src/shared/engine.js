@@ -4,7 +4,7 @@
 import { stepRng } from './rng.js';
 import { checkName, sameName } from './names.js';
 
-export const CORE_VERSION = '0.8.1';
+export const CORE_VERSION = '0.9.0';
 export const API = 1;
 export const SEAT_KINDS = ['here', 'ai', 'invite'];
 
@@ -27,6 +27,7 @@ export function validatePlugin(p) {
   for (const f of ['options', 'setup', 'activeSeats', 'move', 'removeSeat', 'result']) {
     if (typeof p[f] !== 'function') throw new PluginError(`missing_${f}`);
   }
+  if (p.migrate !== undefined && typeof p.migrate !== 'function') throw new PluginError('bad_migrate');
   if (p.ai && (typeof p.ai.choose !== 'function' || !Number.isInteger(p.ai.levels) || p.ai.levels < 1)) throw new PluginError('bad_ai');
   return true;
 }
@@ -137,23 +138,91 @@ export function apply(plugin, match, action) {
 }
 
 function undo(plugin, match, { own, mode = 'local' }) {
-  if (typeof plugin.undo !== 'function') return { error: 'undo_not_allowed' };
-  const n = plugin.undo(match.state, match.history, { own: own ?? [], mode });
-  if (!Number.isInteger(n) || n < 1 || n > match.history.length) return { error: 'undo_not_allowed' };
+  const n = undoable(plugin, match, { own, mode });
+  if (!n) return { error: 'undo_not_allowed' };
   const replayed = replay(plugin, { ...match, history: match.history.slice(0, match.history.length - n) });
   return { match: { ...replayed, seq: match.seq + 1 }, events: [{ undone: n }] };
 }
 
-/** Stand aus Startwert und Zugliste neu aufbauen. Wirft, wenn ein Zug nicht mehr gilt. */
+/**
+ * Stand aus Startwert und Zugliste neu aufbauen. Wirft, wenn ein Zug nicht mehr gilt.
+ * Mit base { ply, state } beginnt der Aufbau bei diesem Stand statt am Anfang (siehe resume).
+ */
 export function replay(plugin, snap) {
-  let m = createMatch(plugin, { options: snap.options, seats: snap.seats, seed: snap.seed });
-  snap.history.forEach((entry, i) => {
+  let m = snap.base ? fromState(plugin, snap, snap.base.state, snap.base.ply) : createMatch(plugin, { options: snap.options, seats: snap.seats, seed: snap.seed });
+  for (let i = m.history.length; i < snap.history.length; i++) {
+    const entry = snap.history[i];
     const out = step(plugin, m, entry, i);
     if (out.error) throw new PluginError(`replay_failed:${out.error}`);
     m = { ...m, history: [...m.history, entry], seq: m.seq + 1, state: out.state, result: plugin.result(out.state) };
-  });
+  }
   if (Number.isInteger(snap.seq) && snap.seq > m.seq) m.seq = snap.seq;
   return m;
+}
+
+/** Partie, die nach ply Einträgen mit dem Zustand state weitergeht. Frühere Züge bleiben in der Liste, zählen aber nicht mehr. */
+function fromState(plugin, snap, state, ply) {
+  validatePlugin(plugin);
+  return {
+    v: 1,
+    core: CORE_VERSION,
+    plugin: { id: plugin.id, version: plugin.version },
+    options: snap.options,
+    seats: snap.seats,
+    seed: snap.seed >>> 0,
+    history: snap.history.slice(0, ply),
+    seq: ply,
+    base: { ply, state },
+    state,
+    result: plugin.result(state),
+  };
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const fields = (s) => (s && typeof s === 'object' ? Object.keys(s).sort() : null);
+
+/**
+ * Gespeicherte Partie fortsetzen, auch nach einem Update der Regeln (docs/architektur.md, Kapitel 8.10).
+ * snap: { options, seats, seed, history, seq, state?, base?, plugin? { version } }
+ * 1. Züge nachspielen. Kommt der gespeicherte Zustand heraus, ist alles gut.
+ * 2. Sonst gilt der gespeicherte Zustand, bei neuer Regelversion durch plugin.migrate umgestellt.
+ *    Er wird zum neuen Ausgangspunkt (base); „Rückgängig“ geht nur bis dorthin.
+ * 3. Ohne migrate und mit anderen Feldern im Zustand gilt das Nachgespielte: Der alte Zustand passt nicht zum neuen Plugin.
+ * Wirft, wenn keiner der Wege geht.
+ */
+export function resume(plugin, snap) {
+  let played = null;
+  let error = null;
+  try { played = replay(plugin, snap); } catch (e) { error = e; }
+  if (snap.state == null) { if (played) return played; throw error; }
+  if (played && same(played.state, snap.state)) return played;
+
+  let { state, options } = snap;
+  let migrated = false;
+  const from = snap.plugin?.version ?? null;
+  if (from !== plugin.version && typeof plugin.migrate === 'function') {
+    try {
+      const out = plugin.migrate({ state: structuredClone(state), options: structuredClone(options) }, from);
+      if (out?.state) { state = out.state; options = out.options ?? options; migrated = true; }
+    } catch { /* weiter ohne Umstellung */ }
+    if (migrated && played && same(played.state, state)) return played;
+  }
+  if (played && !migrated && !same(fields(played.state), fields(state))) return played;
+  try {
+    const m = fromState(plugin, { ...snap, options }, state, snap.history.length);
+    if (!m.result) plugin.activeSeats(state); // passt der Zustand zum Plugin?
+    return Number.isInteger(snap.seq) && snap.seq > m.seq ? { ...m, seq: snap.seq } : m;
+  } catch (e) {
+    if (played) return played;
+    throw error ?? e;
+  }
+}
+
+/** Wie viele Einträge „Rückgängig“ entfernt; 0, wenn es nicht geht. Nie über den Ausgangspunkt (base) hinaus. */
+export function undoable(plugin, match, { own, mode = 'local' }) {
+  if (typeof plugin.undo !== 'function') return 0;
+  const n = plugin.undo(match.state, match.history, { own: own ?? [], mode });
+  return Number.isInteger(n) && n > 0 && n <= match.history.length - (match.base?.ply ?? 0) ? n : 0;
 }
 
 /** Was eine Person sieht. Ohne view-Funktion: alles. */

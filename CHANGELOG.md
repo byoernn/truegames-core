@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.9.0 – 25.12.2026
+
+Spielstände überstehen ein Update (E24, Kapitel 8.10).
+- Laufende Partien: `snapshot()` und der Server speichern den Zustand mit. Lassen sich die alten Züge nach einer Regeländerung nicht mehr nachspielen, oder führen sie zu einem anderen Stand, geht die Partie beim gespeicherten Zustand weiter. „Rückgängig“ geht dann nur bis zu diesem Punkt. Alte Spielstände ohne Zustand funktionieren wie bisher.
+- Neu im Plugin, freiwillig: `migrate({ state, options }, from)` stellt den Zustand einer älteren Regelversion um.
+- Neu: `createStore(...)` in `truegames-core/client` und `truegames-core/store`: Speicher auf dem Gerät mit Version, Umstellung in einem Schritt, Rückfallkopie, Standardwerten auch bei `null` und einer Meldung bei vollem oder gesperrtem Speicher.
+
 ## 0.8.1 – 23.12.2026
 
 - `truegames-diag`: Driftholm (`driftholm`) in `SERVICES`.
