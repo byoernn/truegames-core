@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.10.0 – 25.12.2026
+
+Speicherdatei im Konto (E25, Kapitel 8.11).
+- Neu in `createAuth()`: `loadSave()`, `storeSave(data, rev)` und `deleteSave()`. Der Server legt pro Konto und Spiel eine Datei bis 1 MB ab. Format und Zusammenführen sind Sache des Spiels.
+- Neue Route `/api/v1/me/save` (`GET`, `PUT`, `DELETE`). Spiele müssen `wrangler.toml` dafür nicht ändern.
+- `truegames-id`: `check` meldet mit `gone`, ob ein Konto gelöscht ist. Der Server eines Spiels löscht die Datei dann innerhalb von etwa einem Tag.
+
 ## 0.9.0 – 25.12.2026
 
 Spielstände überstehen ein Update (E24, Kapitel 8.10).

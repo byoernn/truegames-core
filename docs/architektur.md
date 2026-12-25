@@ -506,6 +506,7 @@ HTTP zum Anmelden, Erstellen und Abfragen, danach eine WebSocket-Verbindung pro 
 | `POST /api/v1/games` | Partie anlegen. Body: `options`, `seats`, als Gast `seatKeys` | `201 { code, seats }` |
 | `GET /api/v1/games/:code` | Lobby-Vorschau ohne Anmeldung | `{ status, options, seats, pluginVersion }` |
 | `GET /api/v1/me/games` | Eigene Partien | `{ games: [{ code, seats, status, yourTurn }] }` |
+| `GET`, `PUT`, `DELETE /api/v1/me/save` | Speicherdatei des Spiels im Konto (Kapitel 8.11) | Datei oder `204`; `{ rev, at }` oder `409 conflict` |
 | `POST /api/v1/games/:code/restore` | Gastgeber lädt eine ausgelagerte Partie hoch | `200` oder `409 bad_checkpoint` |
 | `GET /api/v1/games/:code/ws` | WebSocket-Upgrade | `101` |
 | `GET /api/v1/health` | Versionen | `{ ok, core, plugin }` |
@@ -579,6 +580,7 @@ Die Wahrheit einer Online-Partie liegt im SQLite-Speicher ihres `GameRoom`. Es g
 | `daily` | `day`, `created`, `started`, `ended`, `logins` | Anonyme Zähler, 90 Tage |
 | `games` | `code`, `host_pid`, `spontan`, `last_active_day`, `approx_bytes`, `status` | Verzeichnis für das Auslagern und die Frist von Spontan-Partien |
 | `players` | `pid`, `code` | Für „Meine Partien“ |
+| `saves` | `pid` (PK), `rev`, `data`, `at`, `ref`, `client`, `checked` | Eine Speicherdatei pro Konto, höchstens 1 MB (Kapitel 8.11) |
 
 **truegames-id**
 
@@ -697,6 +699,24 @@ store.get('settings'); store.set('settings', s); // set liefert false, wenn nich
 - `'newer'` heißt: Die Daten stammen von einer neueren Version, zum Beispiel aus einem zweiten Tab. Die alte Version überschreibt sie nicht.
 - Eine Sicherung als Datei ist nicht Teil davon. Dafür gibt es `saveFile` und `openFile` (Kapitel 8.9).
 
+### 8.11 Speicherdatei im Konto
+
+Ein Spiel kann pro Konto eine Speicherdatei auf seinem Server ablegen (E25). Der Kern nimmt die Datei an und gibt sie unverändert zurück. Er liest den Inhalt nicht. Format, Versionen, Zusammenführen und die Daten auf dem Gerät sind Sache des Spiels.
+
+```js
+const f = await auth.loadSave();            // { data, text(), rev, at } oder null
+await auth.storeSave(text, f?.rev ?? 0);    // String oder Uint8Array, liefert { rev, at }
+await auth.deleteSave();
+```
+
+- Die Datei hat höchstens 1 MB. Pro Konto sind 120 Ablagen in der Stunde erlaubt.
+- `rev` nennt den Stand, auf dem die neue Datei beruht. Hat inzwischen ein anderes Gerät gespeichert, wirft `storeSave` den Fehler `conflict`. Das Spiel lädt dann neu, führt zusammen und legt noch einmal ab.
+- Andere Fehler: `login_required`, `too_large`, `invalid`, `rate_limited`. Ohne Netz wirft `fetch`.
+- `deleteSave` löscht sofort. Löscht die Person ihr Konto, löscht das Gate die Datei beim täglichen Lauf: Es fragt `truegames-id` einmal am Tag und löscht nur, wenn das Konto sicher gelöscht ist (`gone`). „Überall abmelden“ behält die Datei.
+- Das Spiel nennt die Speicherdatei im Datenschutzhinweis.
+- Dasselbe Format taugt für `saveFile` und `openFile` (Kapitel 8.9).
+- Die Datei liegt im Gate. Eine neue Bindung oder Migration in `wrangler.toml` ist nicht nötig.
+
 ## 9. Architekturentscheidungen
 
 | Nr. | Datum | Entscheidung | Begründung | Verworfen |
@@ -724,6 +744,7 @@ store.get('settings'); store.set('settings', s); // set liefert false, wenn nich
 | E21 | 22.12.2026 | Diagnose über einen zentralen Mini-Collector `truegames-diag` (OTLP/HTTP JSON → Workers Logs), Spiele per Service Binding, standardmäßig aus (docs/diagnose.md) | Ein Ort für alle Diagnosedaten, kein fremder Host im Browser, Free-Plan | Logs je Spiel-Worker; externes Backend |
 | E20 | 22.12.2026 | Anmeldeseite ohne stilles Weiterleiten: mit Sitzung „Weiter als …“ plus alle Wege | Die Person wählt bei jeder Anmeldung selbst; ein anderes Konto bleibt erreichbar | Mit Sitzung direkt zurück zum Spiel |
 | E24 | 25.12.2026 | Spielstände überstehen Updates: Der Kern speichert den Zustand einer Partie zur Zugliste, `migrate` im Plugin, `createStore` mit Version (Kapitel 8.10) | Wunsch des Inhabers. Nur aus Zügen aufgebaut, war eine Partie nach einer Regeländerung verloren | Alte Regelversionen im Plugin behalten |
+| E25 | 25.12.2026 | Eine Speicherdatei pro Konto und Spiel im Gate, Inhalt für den Kern unlesbar (Kapitel 8.11) | Wunsch des Inhabers: Das Spiel erzeugt die Datei, der Kern legt sie nur ab. Passt für jedes Spiel, ohne neue Bindung | Abgleich einzelner Werte im Kern; ein eigenes Durable Object pro Konto |
 | E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
 
 ## 10. Qualitätsanforderungen

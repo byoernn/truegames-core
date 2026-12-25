@@ -9,6 +9,7 @@
 //   POST /api/v1/auth/device/poll { deviceCode } → { status } oder { status: 'ok', token, pid, exp }
 //   POST /api/v1/auth/refresh     { token, fresh? } → { token, pid, exp, name? } (fresh: Konto sofort bei truegames-id prüfen, liefert den Benutzernamen)
 //   POST /api/v1/diag             OTLP/HTTP JSON → weiter an truegames-diag (Service Binding DIAG) → { run, accepted, rejected }
+//   GET, PUT, DELETE /api/v1/me/save (Bearer-Token) → Speicherdatei des Spiels im Konto (Kapitel 8.11)
 //   GET  /api/v1/me/games         (Bearer-Token) → { games: [{ code, seats, at }] }
 import { isCode, randomCode, sha256 } from '../shared/protocol.js';
 import { CORE_VERSION } from '../shared/engine.js';
@@ -18,6 +19,7 @@ export const SESSION_MS = 30 * 24 * 3600 * 1000;
 const CHECK_MS = 24 * 3600 * 1000; // höchstens einmal am Tag bei truegames-id nachfragen
 
 const JSON_LIMIT = 16 * 1024;
+export const SAVE_LIMIT = 1024 * 1024; // eine Zeile in SQLite fasst höchstens 2 MB
 
 export function createGameWorker({ plugin, salt = 'truegames', client = plugin.id } = {}) {
   return {
@@ -55,6 +57,7 @@ async function api(request, env, url, plugin, salt, client) {
     if (!s) return json({ error: 'login_required' }, 401);
     return json({ games: await gate.list(s.pid) });
   }
+  if (parts[1] === 'me' && parts[2] === 'save' && parts.length === 3) return save(request, env, gate, client);
   if (parts[1] !== 'games') return json({ error: 'not_found' }, 404);
 
   if (parts.length === 2 && request.method === 'POST') {
@@ -102,6 +105,31 @@ async function api(request, env, url, plugin, salt, client) {
     return new Response(res.body, { status: res.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
   return json({ error: 'not_found' }, 404);
+}
+
+// ---------- Speicherdatei ----------
+
+/** Eine Datei pro Konto und Spiel. Der Kern liest den Inhalt nicht. `x-save-rev` schützt vor dem Überschreiben eines neueren Stands. */
+async function save(request, env, gate, client) {
+  const s = await sessionFrom(request, env);
+  if (!s) return json({ error: 'login_required' }, 401);
+  if (request.method === 'GET') {
+    const r = await gate.loadSave(s.pid);
+    if (!r) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+    // Immer als Download: Der Inhalt kommt vom Gerät und darf nie als Seite laufen.
+    return new Response(r.data, { headers: { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'x-save-rev': String(r.rev), 'x-save-at': String(r.at) } });
+  }
+  if (request.method === 'DELETE') { await gate.deleteSave(s.pid); return json({ ok: true }); }
+  if (request.method !== 'PUT') return json({ error: 'not_found' }, 404);
+  const rev = Number(request.headers.get('x-save-rev') ?? NaN);
+  if (!Number.isSafeInteger(rev) || rev < 0) return json({ error: 'invalid' }, 400);
+  if (Number(request.headers.get('content-length') || 0) > SAVE_LIMIT) return json({ error: 'too_large' }, 413);
+  const data = await request.arrayBuffer();
+  if (data.byteLength > SAVE_LIMIT) return json({ error: 'too_large' }, 413);
+  if (!data.byteLength) return json({ error: 'invalid' }, 400);
+  if (!(await gate.hit('save', s.pid))) return json({ error: 'rate_limited' }, 429);
+  const r = await gate.storeSave({ pid: s.pid, ref: s.ref, client, rev, data });
+  return r.ok ? json({ rev: r.rev, at: r.at }) : json({ error: 'conflict', rev: r.rev }, 409);
 }
 
 // ---------- Anmeldung ----------

@@ -11,7 +11,7 @@ import { pickLang, tr } from './texts.js';
 import { seal, unseal } from './seal.js';
 
 
-export const ID_VERSION = '0.9.0';
+export const ID_VERSION = '0.10.0';
 const SESSION_MS = 30 * 864e5;
 const FLOW_MS = 15 * 60e3;
 const CODE_MS = 60e3;
@@ -527,14 +527,14 @@ export class IdService extends WorkerEntrypoint {
     const g = await this.#grant(d.acc, client);
     return g ? { status: 'ok', ...g } : { status: 'expired' };
   }
-  /** Prüfen, ob das Konto hinter ref noch besteht und nicht überall abgemeldet ist. */
+  /** Prüfen, ob das Konto hinter ref noch besteht und nicht überall abgemeldet ist. gone: Das Konto ist gelöscht. */
   async check({ ref, client }) {
     const r = await unseal(this.#c().secret, ref);
     if (!r || r.client !== client) return { ok: false };
     const a = acct(this.env, r.acc);
     const ep = await a.epoch();
     const ok = ep >= 0 && ep === r.ep;
-    return ok ? { ok, name: await a.userName() } : { ok };
+    return ok ? { ok, name: await a.userName() } : { ok, gone: ep < 0 };
   }
 }
 

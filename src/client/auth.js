@@ -43,6 +43,16 @@ export function createAuth({
     return { pid: j.pid, name };
   };
 
+  const fail = (code, status) => { const e = new Error(code); e.code = code; e.status = status; return e; };
+  const saveCall = async (method, body, headers = {}) => {
+    const t = api.token();
+    if (!t) throw fail('login_required', 401);
+    const r = await fetchImpl(`${base}/api/v1/me/save`, { method, body, headers: { ...headers, authorization: `Bearer ${t}` } });
+    if (r.ok) return r;
+    if (r.status === 401 && api.token() === t) write(null);
+    throw fail((await r.json().catch(() => ({}))).error || `http_${r.status}`, r.status);
+  };
+
   const api = {
     /** { enabled, idUrl, client }; bei Fehlern { enabled: false }. */
     async config() {
@@ -121,6 +131,20 @@ export function createAuth({
       if (r.status === 401) { write(null); return []; }
       return r.ok ? (await r.json()).games : [];
     },
+    // ---- Speicherdatei im Konto (Kapitel 8.11). Eine Datei pro Spiel; Format und Zusammenführen sind Sache des Spiels. ----
+    /** { data: Uint8Array, text(), rev, at } oder null, wenn im Konto noch keine liegt. Wirft bei Fehlern (code). */
+    async loadSave() {
+      const r = await saveCall('GET');
+      if (r.status === 204) return null;
+      const data = new Uint8Array(await r.arrayBuffer());
+      return { data, text: () => new TextDecoder().decode(data), rev: Number(r.headers.get('x-save-rev')), at: Number(r.headers.get('x-save-at')) };
+    },
+    /**
+     * Datei ablegen (String oder Uint8Array, höchstens 1 MB). rev: aus loadSave() oder 0, wenn noch keine da ist.
+     * Liefert { rev, at }. Wirft 'conflict', wenn inzwischen ein anderes Gerät gespeichert hat: neu laden, zusammenführen, noch einmal.
+     */
+    async storeSave(data, rev = 0) { return (await saveCall('PUT', data, { 'x-save-rev': String(rev), 'content-type': 'application/octet-stream' })).json(); },
+    async deleteSave() { await saveCall('DELETE'); },
   };
   return api;
 }

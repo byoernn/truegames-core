@@ -50,10 +50,11 @@ before(async () => {
 after(async () => { await mf?.dispose(); });
 
 // Kleiner Browser für truegames-id: Cookies pro Instanz, keine automatischen Weiterleitungen.
-function browser() {
+function browser(ip) {
   const jar = new Map();
   const go = async (path, init = {}) => {
     const headers = new Headers(init.headers);
+    if (ip) headers.set('CF-Connecting-IP', ip); // eigene Adresse: 5 neue Konten pro Adresse und Stunde
     if (jar.size) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
     if (init.method === 'POST' && !headers.has('origin')) headers.set('origin', ID);
     const res = await mf.dispatchFetch(path.startsWith('http') ? path : ID + path, { ...init, headers, redirect: 'manual' });
@@ -380,4 +381,68 @@ test('Bestätigung ohne zweiten Faktor: erneut mit dem Anbieter anmelden', async
   const other = await githubLogin(b, conf2.match(/href="(\/start\/github\?f=[^"]+)"/)[1].replace(/&amp;/g, '&'), 'u9');
   assert.equal(other.headers.get('location'), '/konto/bestaetigen?e=other');
   assert.equal((await b.go('/konto/delete', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(page))}` })).headers.get('location'), '/konto?done=deleted');
+});
+
+test('Speicherdatei im Konto: ablegen, zweites Gerät, Konflikt, löschen, Kontolöschung (E25)', async () => {
+  const device = async (user) => {
+    const auth = createAuth({ base, storage: memStorage(), session: memStorage(), fetchImpl: (u, i) => fetch(u, i) });
+    const g = await (await exchange(await gameLogin(browser('203.0.113.8'), user))).json();
+    const st = memStorage();
+    st.setItem('truegames.session.v1', JSON.stringify({ ...g, at: Date.now() }));
+    return Object.assign(createAuth({ base, storage: st, session: memStorage(), fetchImpl: (u, i) => fetch(u, i) }), { pid: g.pid, guest: auth });
+  };
+  const [a, b, other] = [await device('u8'), await device('u8'), await device('u9')];
+  const code = (c) => (e) => e.code === c;
+  await assert.rejects(a.guest.loadSave(), code('login_required'));
+  assert.equal((await fetch(`${base}/api/v1/me/save`)).status, 401);
+  assert.equal(await a.loadSave(), null);
+
+  // Text und beliebige Bytes kommen unverändert zurück
+  const one = await a.storeSave('{"grüße":"Käse"}');
+  assert.equal((await b.loadSave()).text(), '{"grüße":"Käse"}');
+  assert.equal((await b.loadSave()).rev, one.rev);
+  const bytes = Uint8Array.from({ length: 1024 * 1024 }, (_, i) => i * 7 % 256);
+  const two = await b.storeSave(bytes, one.rev);
+  assert.deepEqual((await a.loadSave()).data, bytes);
+  assert.ok(two.rev > one.rev);
+
+  // Ein veralteter Stand überschreibt nichts; zu große und leere Dateien auch nicht
+  await assert.rejects(a.storeSave('alt', one.rev), code('conflict'));
+  await assert.rejects(a.storeSave('alt', 0), code('conflict'));
+  await assert.rejects(a.storeSave(new Uint8Array(1024 * 1024 + 1), two.rev), code('too_large'));
+  await assert.rejects(a.storeSave('', two.rev), code('invalid'));
+  assert.equal((await a.loadSave()).rev, two.rev);
+
+  // Nie als Seite ausliefern
+  const raw = await fetch(`${base}/api/v1/me/save`, { headers: { authorization: `Bearer ${a.token()}` } });
+  assert.equal(raw.headers.get('content-type'), 'application/octet-stream');
+  assert.equal(raw.headers.get('x-content-type-options'), 'nosniff');
+  await raw.arrayBuffer();
+
+  // Jedes Konto sieht nur seine Datei; Löschen wirkt auf allen Geräten
+  assert.equal(await other.loadSave(), null);
+  await other.storeSave('anderes Konto');
+  await a.deleteSave();
+  assert.equal(await b.loadSave(), null);
+  await assert.rejects(b.storeSave('x', two.rev), code('conflict'));
+  await b.storeSave('neu');
+
+  // Der tägliche Lauf: „Überall abmelden“ behält die Datei, gelöschtes Konto löscht sie
+  const ns = await mf.getDurableObjectNamespace('GATE', 'game');
+  const gate = ns.get(ns.idFromName('gate'));
+  const account = async (user, path) => {
+    const w = browser('203.0.113.8');
+    await githubLogin(w, '/konto', user);
+    const page = await (await w.go('/konto')).text();
+    return w.go(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `csrf=${encodeURIComponent(csrfOf(page))}` });
+  };
+  await account('u8', '/konto/logout-all');
+  await gate.checkSaves(Date.now() + 1000);
+  assert.equal((await b.loadSave()).text(), 'neu');
+  assert.equal((await account('u8', '/konto/delete')).headers.get('location'), '/konto?done=deleted');
+  await gate.checkSaves(0); // noch nicht fällig
+  assert.equal((await b.loadSave()).text(), 'neu');
+  await gate.checkSaves(Date.now() + 1000);
+  assert.equal(await b.loadSave(), null);
+  assert.equal((await other.loadSave()).text(), 'anderes Konto');
 });
