@@ -1,6 +1,6 @@
 # Versionen und Releases
 
-Stand: 22.12.2026
+Stand: 25.12.2026
 
 Alle TrueGames-Repos nutzen dasselbe Schema. Vorbild ist `truegames-android`; KumoMe nutzt dieselbe `version.txt`.
 
@@ -14,8 +14,30 @@ Alle TrueGames-Repos nutzen dasselbe Schema. Vorbild ist `truegames-android`; Ku
 6. Andere Stellen mit der Version lesen `version.txt` oder werden geprüft:
    - `package.json`: Feld `version` muss gleich sein.
    - Service Worker (`public/sw.js`): Cache-Name enthält `vX.Y.Z`.
+   - Service Worker: Die Fingerabdrücke passen zu den Dateien. Das prüft `tools/sw-hashes.mjs --check`.
    - Android: `build.gradle.kts` liest `version.txt` als `versionName`.
 7. `tools/check-version.mjs` prüft die Regeln 1, 2 und 6. Das npm-Skript `release:check` ruft es auf, bei Bedarf mit den Tests. Die Action führt `release:check` vor dem Release aus.
+
+## Update nur mit passenden Dateien
+
+Nach einem Deploy verteilt Cloudflare die Dateien nicht überall gleichzeitig. Für kurze Zeit kann eine Adresse neue und alte Dateien liefern. Ein Service Worker ohne Prüfung speichert dann eine Mischung, und sie bleibt bis zur nächsten Version. Beobachtet haben wir gemischte Antworten bei Polimetris Puzzles 0.9.0. Die Option `cache: 'reload'` hilft dagegen nicht, denn sie umgeht nur den Speicher des Browsers.
+
+Regel: Der Service Worker übernimmt eine Version erst, wenn jede Datei zu ihrem Fingerabdruck passt (SHA-256, gekürzt). Sonst bleibt die bisherige Version, und der Browser versucht es später neu. Die Regel gilt für jedes Spiel, dessen Service Worker Dateien vorab speichert.
+
+### Einbau in ein Spiel
+
+1. Kopiere `tools/sw-hashes.mjs`.
+2. Übernimm aus `templates/sw.js` die Konstante `HASHES`, die Funktion `load` und den Handler für `install`. Die Dateiliste heißt `FILES`. Ruft das Spiel im Handler `skipWaiting()` auf, bleibt der Aufruf am Ende der Kette stehen.
+3. Schreibe die Fingerabdrücke mit `node tools/sw-hashes.mjs`. Das ist nach jeder Änderung an einer ausgelieferten Datei der letzte Schritt.
+4. Erzeugt ein Build die Dateien, rufe das Werkzeug am Ende des Builds mit der gebauten Datei auf: `node tools/sw-hashes.mjs dist/sw.js`.
+5. Ergänze `release:check` um `node tools/sw-hashes.mjs --check`. Mit Build prüft der Test des Spiels die gebaute Datei.
+6. Stelle im Browser-Test einen halb verteilten Deploy nach: neue `sw.js`, alte Skriptdatei. Die bisherige Version muss weiterlaufen.
+
+### Nach dem Deploy
+
+`node tools/sw-hashes.mjs --live https://<adresse>/` vergleicht die Live-Adresse mit dem Repo. Nenne eine Version erst live, wenn der Vergleich mehrmals nacheinander ohne Abweichung endet.
+
+Achtung: Der Server muss jede Datei unverändert ausliefern. Fügt Cloudflare etwas in die Seite ein, zum Beispiel Web Analytics, passt der Fingerabdruck nie, und kein Gerät erhält das Update. Der Live-Vergleich zeigt das.
 
 ## Wann welche Stelle steigt
 
@@ -39,4 +61,6 @@ Ein Spiel bindet den Kern über den Tag ein: `"truegames-core": "github:byoernn/
 | `CHANGELOG.md` | `# Änderungen` und ein Abschnitt pro Version |
 | `.github/workflows/release.yml` | Kopie aus `truegames-core` (Web) oder `truegames-android` (App mit signierter APK) |
 | `tools/check-version.mjs` | Kopie aus `truegames-core` |
-| `package.json` | `"release:check": "node tools/check-version.mjs"`, bei Bedarf `&& npm test` |
+| `tools/sw-hashes.mjs` | Kopie aus `truegames-core`, wenn das Spiel einen Service Worker hat |
+| `public/sw.js` | nach `templates/sw.js` aus `truegames-core` |
+| `package.json` | `"release:check": "node tools/check-version.mjs && node tools/sw-hashes.mjs --check"`, bei Bedarf `&& npm test` |
