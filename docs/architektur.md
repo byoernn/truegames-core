@@ -723,13 +723,13 @@ await auth.deleteSave();
 
 ### 8.12 Navigation und Zurück-Taste
 
-Jedes Spiel verhält sich wie eine Android-App. Ansichten und Fenster liegen als Stapel übereinander. „Zurück“ nimmt das oberste weg.
+Die Navigation ist ein allgemeiner Baustein für jede Web-App. Sie kennt keine Partien und keine Pause. Ansichten und Fenster liegen als Stapel übereinander. „Zurück“ nimmt das oberste weg.
 
-- Ein offenes Fenster schließt sich zuerst, zum Beispiel Einstellungen, Regeln oder Pause.
+- Ein offenes Fenster schließt sich zuerst, zum Beispiel Einstellungen oder ein Dialog.
 - Sonst führt „Zurück“ eine Ebene höher, nie zu einer früher besuchten Seite.
-- Eine laufende Partie pausiert zuerst. Erst das nächste „Zurück“ verlässt sie.
-- Im Menü (Startseite des Spiels) ist der Verlauf leer. Dann zeigt die TrueGames-App „Weiterspielen oder beenden“.
-- Der Knopf „Zurück“ im Spiel und die Taste des Geräts führen zum selben Ziel.
+- Jede Ansicht entscheidet selbst, ob sie „Zurück“ abfängt und was dann geschieht. Der Kern gibt dafür nichts vor (E29).
+- Im Menü (Startseite der App) ist der Verlauf leer. Dann zeigt die TrueGames-App „Weiterspielen oder beenden“.
+- Der Knopf „Zurück“ auf der Seite und die Taste des Geräts führen zum selben Ziel.
 - Das gilt auch nach Neuladen und nach einem Direktlink.
 
 Grund: Die App geht bei „Zurück“ eine Seite zurück, solange die WebView einen Verlauf hat. Ein Link mit `href="#/"` legt das Menü als neue Seite auf den Verlauf und führt so in die Irre.
@@ -741,25 +741,25 @@ import { createNavigation } from 'truegames-core/navigation';
 const nav = createNavigation({ parent: (hash) => (hash === '#/form' ? '#/neu' : '#/') });
 nav.go('#/info');                          // Ansicht mit Adresse, löst hashchange aus
 const close = nav.open(() => hideMenu());  // Fenster ohne Adresse, „Zurück“ ruft hideMenu()
-close();                                   // das Spiel hat es selbst geschlossen
+close();                                   // die App hat es selbst geschlossen
 nav.watch(element, { onBack: hideMenu });  // Fenster, das über hidden, open oder class auf- und zugeht
 ```
 
 | Aufruf | Bedeutung |
 | --- | --- |
-| `createNavigation({ home, parent, links })` | `home` ist die Adresse des Menüs, `''` für Spiele ohne Hash-Routen. `parent(hash)` nennt die Ansicht darunter. Links, die zu `links` passen, laufen über `go()`. |
+| `createNavigation({ home, parent, links })` | `home` ist die Adresse des Menüs, `''` für Apps ohne Hash-Routen. `parent(hash)` nennt die Ansicht darunter. Links, die zu `links` passen, laufen über `go()`. |
 | `go(hash)` | Ansicht wechseln. Offene Fenster schließen sich. Setze `location.hash` nicht mehr direkt. |
-| `open(onBack)` | Fenster öffnen. Die Rückgabe meldet, dass das Spiel es selbst geschlossen hat. |
+| `open(onBack)` | Fenster öffnen. Die Rückgabe meldet, dass die App es selbst geschlossen hat. |
 | `watch(element, { onBack, isOpen })` | Beobachtet ein Element. Bleibt es nach `onBack` offen, bleibt es im Stapel. |
-| `up()` | Dasselbe wie „Zurück“, für einen Knopf im Spiel. |
+| `up()` | Dasselbe wie „Zurück“, für einen Knopf auf der Seite. |
 | `sync()` | Nach `history.replaceState(history.state, '', …)` aufrufen. |
 
 - Mehrere Änderungen in einem Zug zählen als eine. Ersetzt ein Fenster ein anderes, wächst der Stapel nicht.
-- Fenster überleben ein Neuladen nicht. Das Spiel meldet sie beim Start neu, wenn es sie wieder öffnet.
-- Laufende Partie ohne Adresse: `open(pause)` beim Start der Partie. „Zurück“ pausiert. Beim Weiterspielen ruft das Spiel `open(pause)` erneut auf.
-- Das Modul zeichnet nichts und braucht keine anderen Teile des Kerns. Ein Spiel ohne Module bindet eine Kopie der Datei ein.
+- Fenster überleben ein Neuladen nicht. Die App meldet sie beim Start neu, wenn sie sie wieder öffnet.
+- „Zurück“ abfangen: Die Ansicht meldet sich mit `open(onBack)`. Soll sie offen bleiben, ruft sie in `onBack` wieder `open(onBack)` auf. Beispiele: Ein Formular fragt nach, bevor es Eingaben verwirft. Ein Spiel pausiert die Partie. Das Verhalten beschreibt die Doku der App, bei Spielen `docs/spiel.md`.
+- Das Modul zeichnet nichts und braucht keine anderen Teile des Kerns. Eine App ohne Module bindet eine Kopie der Datei ein.
 
-Prüfung im Browser-Test: Öffne eine Unterseite, gehe ins Menü, starte eine Partie und gehe wieder ins Menü. Danach nennt `Page.getNavigationHistory` (Chrome DevTools Protocol) denselben `currentIndex` wie nach dem Start.
+Prüfung im Browser-Test: Öffne nacheinander mehrere Ansichten und gehe jedes Mal zurück ins Menü. Danach nennt `Page.getNavigationHistory` (Chrome DevTools Protocol) denselben `currentIndex` wie nach dem Start.
 
 ## 9. Architekturentscheidungen
 
@@ -792,6 +792,7 @@ Prüfung im Browser-Test: Öffne eine Unterseite, gehe ins Menü, starte eine Pa
 | E26 | 25.12.2026 | Der Service Worker übernimmt eine Version nur, wenn alle Dateien zu ihren Fingerabdrücken passen. Werkzeug und Vorlage liegen im Kern, jedes Spiel hat eine Kopie | Cloudflare lieferte nach einem Deploy kurz gemischte Fassungen (Polimetris Puzzles 0.9.0) | Nur `cache: 'reload'`: umgeht nur den Browser-Cache; Dateinamen mit Prüfsumme: braucht in jedem Spiel einen Build |
 | E27 | 26.12.2026 | Der Verlauf enthält nur den Weg vom Menü zur Ansicht (Kapitel 8.12). Vorlage im Kern, jedes Spiel hat eine Kopie | Die Zurück-Taste führte in Polimetris, Käsekästchen und Des Würfels Wege vom Menü auf alte Seiten, statt „Weiterspielen oder beenden“ zu zeigen | Zähler im Speicher der Seite (nach Neuladen falsch); eigene Regel in der App (kennt das Menü des Spiels nicht) |
 | E28 | 26.12.2026 | Navigation als Modul `truegames-core/navigation` mit Ansichten und Fenstern im selben Stapel (Kapitel 8.12). Ersetzt die Vorlage aus E27 | Wunsch des Inhabers: Web-Apps sollen sich wie gestapelte Ansichten einer Android-App verhalten. Neun von zehn Spielen binden den Kern schon ein | Kopiervorlage in jedem Spiel; Navigation API des Browsers (fehlt in älteren WebViews) |
+| E29 | 26.12.2026 | Die Navigation kennt nur Ansichten und Fenster. Ob „Zurück“ zum Beispiel eine Partie pausiert, entscheidet die Ansicht im Spiel (Kapitel 8.12) | Wunsch des Inhabers: Der Kern ist in erster Linie kein Spiele-Kern, eine App muss kein Spiel sein | Pausieren als feste Regel im Kern |
 | E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
 
 ## 10. Qualitätsanforderungen
