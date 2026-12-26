@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.12.0 – 26.12.2026
+
+Zurück-Taste für alle Spiele (E27, `docs/architektur.md`, Kapitel 8.12).
+- Neue Regel: „Zurück“ führt eine Ebene höher. Im Menü ist der Verlauf leer, und die TrueGames-App zeigt „Weiterspielen oder beenden“.
+- Neu: `templates/back.js`, Vorlage für Spiele mit Hash-Routen.
+- Der Kern selbst ändert sich nicht. Spiele übernehmen die Datei als Kopie.
+
 ## 0.11.0 – 25.12.2026
 
 Update nur mit passenden Dateien (E26, `docs/versionen.md`).

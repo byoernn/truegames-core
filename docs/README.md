@@ -12,6 +12,7 @@ Stand: 22.12.2026
 
 ## Offene Punkte
 
+- [ ] Zurück-Taste (E27) in die Spiele übernehmen. In Arbeit: Polimetris, Polimetris Puzzles, Käsekästchen, Des Würfels Wege. Bildpuzzelei hat eine eigene Lösung. Querschläger, Seelenriss, Gewächshaus 7, Stack & Siege und Driftholm nutzen keinen Verlauf: Prüfen, ob „Zurück“ dort auf Unterseiten eine Ebene höher führen soll.
 - [ ] Update-Prüfung (E26) in die Spiele übernehmen, je mit dem nächsten Release. Fertig: Polimetris Puzzles 0.9.1. Offen: Polimetris, Querschläger, Käsekästchen, Bildpuzzelei, Des Würfels Wege, Seelenriss, Gewächshaus 7. Stack & Siege lädt zuerst aus dem Netz und mischt höchstens bis zum nächsten Start. Driftholm hat keinen Service Worker.
 
 - [ ] Deploy eines Spiels mit dem Online-Teil (v0.2.0) auf `workers.dev`: wartet auf Freigabe des Inhabers.
