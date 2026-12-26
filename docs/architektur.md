@@ -390,7 +390,7 @@ src/shared/   Nachrichtenschemas, Namensprüfung mit Sperrliste, Reaktionen
 id/           Worker truegames-id: Anmeldeseite, Anbieter, Passkeys, Account, LoginIndex
 testkit/      Konformitätstests für Plugins, gemeinsame Tests für beide Transporte, Fake-Uhr
 examples/     Mini-Plugin (Zahlenraten) als Referenz
-templates/    Vorlage für den Service Worker eines Spiels
+templates/    Vorlagen für ein Spiel: Service Worker, Zurück-Taste
 tools/        Prüfung von Version und Fingerabdrücken, als Kopie für die Spiele
 docs/         diese Dokumentation
 test/         Tests des Kerns
@@ -721,6 +721,21 @@ await auth.deleteSave();
 - Dasselbe Format taugt für `saveFile` und `openFile` (Kapitel 8.9).
 - Die Datei liegt im Gate. Eine neue Bindung oder Migration in `wrangler.toml` ist nicht nötig.
 
+### 8.12 Zurück-Taste
+
+Die TrueGames-App geht bei „Zurück“ eine Seite zurück, solange die WebView einen Verlauf hat. Erst ohne Verlauf zeigt sie „Weiterspielen oder beenden“. Darum gilt für jedes Spiel:
+
+- „Zurück“ führt eine Ebene höher, nie zu einer früher besuchten Seite.
+- Im Menü (Startseite des Spiels) ist der Verlauf leer.
+- Der Knopf „Zurück“ im Spiel und die Taste des Geräts führen zum selben Ziel.
+- Das gilt auch nach Neuladen und nach einem Direktlink.
+
+Ein Link mit `href="#/"` erfüllt das nicht: Er legt das Menü als neue Seite auf den Verlauf.
+
+Spiele mit Hash-Routen übernehmen `templates/back.js` als Kopie. `createBack({ parent })` hält den Verlauf auf dem Weg vom Menü zur Ansicht. `parent(hash)` nennt die Ebene darüber. Das Spiel ruft `nav.go(hash)` auf, statt `location.hash` zu setzen.
+
+Prüfung im Browser-Test: Öffne eine Unterseite, gehe ins Menü, starte eine Partie und gehe wieder ins Menü. Danach nennt `Page.getNavigationHistory` (Chrome DevTools Protocol) denselben `currentIndex` wie nach dem Start.
+
 ## 9. Architekturentscheidungen
 
 | Nr. | Datum | Entscheidung | Begründung | Verworfen |
@@ -750,6 +765,7 @@ await auth.deleteSave();
 | E24 | 25.12.2026 | Spielstände überstehen Updates: Der Kern speichert den Zustand einer Partie zur Zugliste, `migrate` im Plugin, `createStore` mit Version (Kapitel 8.10) | Wunsch des Inhabers. Nur aus Zügen aufgebaut, war eine Partie nach einer Regeländerung verloren | Alte Regelversionen im Plugin behalten |
 | E25 | 25.12.2026 | Eine Speicherdatei pro Konto und Spiel im Gate, Inhalt für den Kern unlesbar (Kapitel 8.11) | Wunsch des Inhabers: Das Spiel erzeugt die Datei, der Kern legt sie nur ab. Passt für jedes Spiel, ohne neue Bindung | Abgleich einzelner Werte im Kern; ein eigenes Durable Object pro Konto |
 | E26 | 25.12.2026 | Der Service Worker übernimmt eine Version nur, wenn alle Dateien zu ihren Fingerabdrücken passen. Werkzeug und Vorlage liegen im Kern, jedes Spiel hat eine Kopie | Cloudflare lieferte nach einem Deploy kurz gemischte Fassungen (Polimetris Puzzles 0.9.0) | Nur `cache: 'reload'`: umgeht nur den Browser-Cache; Dateinamen mit Prüfsumme: braucht in jedem Spiel einen Build |
+| E27 | 26.12.2026 | Der Verlauf enthält nur den Weg vom Menü zur Ansicht (Kapitel 8.12). Vorlage im Kern, jedes Spiel hat eine Kopie | Die Zurück-Taste führte in Polimetris, Käsekästchen und Des Würfels Wege vom Menü auf alte Seiten, statt „Weiterspielen oder beenden“ zu zeigen | Zähler im Speicher der Seite (nach Neuladen falsch); eigene Regel in der App (kennt das Menü des Spiels nicht) |
 | E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
 
 ## 10. Qualitätsanforderungen
