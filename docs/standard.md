@@ -12,7 +12,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 
 | Spiel | Version | Kern | Diagnose | Navigation (E28) | Dateien (E23) | Partie nach Neuladen | Fortschritt | Update-Prüfung (E26) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Polimetris | 1.23.4 | 0.8.0, Kopie | ✓ | 1 | ✗ 2 | ✓ | ✓ | ✓ |
+| Polimetris | 1.24.0 | 0.13.1, Kopie | ✓ | ✓ 1 | ✓ 2 | ✓ | ✓ | ✓ |
 | Polimetris Puzzles | 0.9.3 | 0.13.0, Kopie | ✓ 9 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Käsekästchen | 0.15.0 | 0.13.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Bildpuzzelei | 0.16.0 | 0.13.0, Kopie | ✓ | ✓ | 3 | ✓ | ✓ | ✓ |
@@ -23,8 +23,8 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | Stack & Siege | 1.5.0 | 0.13.0, Kopie | ✓ | ✓ | ✓ | ✓ 5 | ✓ | – 6 |
 | Driftholm | 1.0.0 | 0.8.1 | ✓ | 7 | – | 8 | ✗ | – 6 |
 
-1. Polimetris hat einen eigenen Verlauf mit gleichem Verhalten. Der Wechsel auf `createNavigation()` steht aus.
-2. Polimetris hat keinen Export des Spielstands.
+1. In Polimetris pausiert „Zurück“ die Partie und führt sofort ins Menü. Der Standard sieht dafür zwei Schritte vor (Kapitel 8.12).
+2. Polimetris sichert den Spielstand als eine Datei. Laden ersetzt den ganzen Stand.
 3. Bildpuzzelei nutzt `saveFile()` nur für die Diagnose. Ein Export der Puzzle fehlt.
 4. Laut Doku des Spiels geprüft: Ein Bot lädt mitten im Abstieg neu. Hier nicht wiederholt.
 5. Eine laufende Welle beginnt nach dem Neuladen neu.
@@ -37,7 +37,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 
 | Spiel | `version.txt`, `CHANGELOG.md` | Action für Tag und Release | Doku nach arc42 |
 | --- | --- | --- | --- |
-| Polimetris | ✓ | ✗ | ✓ |
+| Polimetris | ✓ | ✓ | ✓ |
 | Polimetris Puzzles | ✓ | ✓ | ✓ |
 | Käsekästchen | ✓ | ✓ | ✓ |
 | Bildpuzzelei | ✗ | ✗ | ✓ |

@@ -13,9 +13,9 @@ Stand: 26.12.2026
 
 ## Offene Punkte
 
-- [x] Navigation (E28) in die Spiele des Katalogs übernommen (26.12.2026). Offen: Polimetris (eigener Verlauf mit gleichem Verhalten), Driftholm (Playtest).
+- [x] Navigation (E28) in die Spiele des Katalogs übernommen (26.12.2026). Polimetris folgte mit 1.24.0. Offen: Driftholm (Playtest).
 - [x] Update-Prüfung (E26) in alle Spiele mit Service Worker und Cache zuerst übernommen (26.12.2026), siehe [standard.md](standard.md).
-- [ ] Lücken aus [standard.md](standard.md) schließen: Export des Spielstands in Polimetris und Bildpuzzelei, Release-Schema in Bildpuzzelei, Seelenriss, Stack & Siege, Querschläger, Polimetris und Driftholm.
+- [ ] Lücken aus [standard.md](standard.md) schließen: Export des Spielstands in Bildpuzzelei, Release-Schema in Bildpuzzelei, Seelenriss, Stack & Siege, Querschläger und Driftholm.
 
 - [ ] Deploy eines Spiels mit dem Online-Teil (v0.2.0) auf `workers.dev`: wartet auf Freigabe des Inhabers.
 - [ ] Google-Test mit der Search Console: Wird `truegames-id.byoernn.workers.dev` als autorisierte Domain akzeptiert? GitHub, Discord und Microsoft gehen laut Doku (Recherche in `architektur.md`, 8.1). Den Test macht der Inhaber im eigenen Google-Konto, sobald `truegames-id` läuft.
