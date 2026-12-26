@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.13.0 – 26.12.2026
+
+Navigation wie in einer Android-App (E28, `docs/architektur.md`, Kapitel 8.12).
+- Neu: `createNavigation()` in `truegames-core/navigation`. Ansichten und Fenster liegen als Stapel übereinander, „Zurück“ nimmt das oberste weg.
+- Das Modul geht für Spiele mit und ohne Hash-Routen. Es braucht keine anderen Teile des Kerns.
+- Es ersetzt die Vorlage `templates/back.js` aus 0.12.0.
+
 ## 0.12.0 – 26.12.2026
 
 Zurück-Taste für alle Spiele (E27, `docs/architektur.md`, Kapitel 8.12).

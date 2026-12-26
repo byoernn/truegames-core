@@ -384,13 +384,13 @@ Geheimnisse setzt nur der Inhaber mit `wrangler secret put`. Sie stehen nie im R
 
 ```
 src/server/   createGameWorker, createGameRoom, Gate, Routen, Protokoll, Sitzungs-Token
-src/client/   createRoom, LocalRoom, RemoteRoom, Anmeldung, Token-Ablage
+src/client/   createRoom, LocalRoom, RemoteRoom, Anmeldung, Token-Ablage, Speicher, Dateien, Navigation
 src/i18n/     Texte des Kerns (de.json, en.json)
 src/shared/   Nachrichtenschemas, Namensprüfung mit Sperrliste, Reaktionen
 id/           Worker truegames-id: Anmeldeseite, Anbieter, Passkeys, Account, LoginIndex
 testkit/      Konformitätstests für Plugins, gemeinsame Tests für beide Transporte, Fake-Uhr
 examples/     Mini-Plugin (Zahlenraten) als Referenz
-templates/    Vorlagen für ein Spiel: Service Worker, Zurück-Taste
+templates/    Vorlage für den Service Worker eines Spiels
 tools/        Prüfung von Version und Fingerabdrücken, als Kopie für die Spiele
 docs/         diese Dokumentation
 test/         Tests des Kerns
@@ -721,18 +721,43 @@ await auth.deleteSave();
 - Dasselbe Format taugt für `saveFile` und `openFile` (Kapitel 8.9).
 - Die Datei liegt im Gate. Eine neue Bindung oder Migration in `wrangler.toml` ist nicht nötig.
 
-### 8.12 Zurück-Taste
+### 8.12 Navigation und Zurück-Taste
 
-Die TrueGames-App geht bei „Zurück“ eine Seite zurück, solange die WebView einen Verlauf hat. Erst ohne Verlauf zeigt sie „Weiterspielen oder beenden“. Darum gilt für jedes Spiel:
+Jedes Spiel verhält sich wie eine Android-App. Ansichten und Fenster liegen als Stapel übereinander. „Zurück“ nimmt das oberste weg.
 
-- „Zurück“ führt eine Ebene höher, nie zu einer früher besuchten Seite.
-- Im Menü (Startseite des Spiels) ist der Verlauf leer.
+- Ein offenes Fenster schließt sich zuerst, zum Beispiel Einstellungen, Regeln oder Pause.
+- Sonst führt „Zurück“ eine Ebene höher, nie zu einer früher besuchten Seite.
+- Eine laufende Partie pausiert zuerst. Erst das nächste „Zurück“ verlässt sie.
+- Im Menü (Startseite des Spiels) ist der Verlauf leer. Dann zeigt die TrueGames-App „Weiterspielen oder beenden“.
 - Der Knopf „Zurück“ im Spiel und die Taste des Geräts führen zum selben Ziel.
 - Das gilt auch nach Neuladen und nach einem Direktlink.
 
-Ein Link mit `href="#/"` erfüllt das nicht: Er legt das Menü als neue Seite auf den Verlauf.
+Grund: Die App geht bei „Zurück“ eine Seite zurück, solange die WebView einen Verlauf hat. Ein Link mit `href="#/"` legt das Menü als neue Seite auf den Verlauf und führt so in die Irre.
 
-Spiele mit Hash-Routen übernehmen `templates/back.js` als Kopie. `createBack({ parent })` hält den Verlauf auf dem Weg vom Menü zur Ansicht. `parent(hash)` nennt die Ebene darüber. Das Spiel ruft `nav.go(hash)` auf, statt `location.hash` zu setzen.
+`createNavigation()` aus `truegames-core/navigation` hält den Verlauf des Browsers auf genau diesem Stapel:
+
+```js
+import { createNavigation } from 'truegames-core/navigation';
+const nav = createNavigation({ parent: (hash) => (hash === '#/form' ? '#/neu' : '#/') });
+nav.go('#/info');                          // Ansicht mit Adresse, löst hashchange aus
+const close = nav.open(() => hideMenu());  // Fenster ohne Adresse, „Zurück“ ruft hideMenu()
+close();                                   // das Spiel hat es selbst geschlossen
+nav.watch(element, { onBack: hideMenu });  // Fenster, das über hidden, open oder class auf- und zugeht
+```
+
+| Aufruf | Bedeutung |
+| --- | --- |
+| `createNavigation({ home, parent, links })` | `home` ist die Adresse des Menüs, `''` für Spiele ohne Hash-Routen. `parent(hash)` nennt die Ansicht darunter. Links, die zu `links` passen, laufen über `go()`. |
+| `go(hash)` | Ansicht wechseln. Offene Fenster schließen sich. Setze `location.hash` nicht mehr direkt. |
+| `open(onBack)` | Fenster öffnen. Die Rückgabe meldet, dass das Spiel es selbst geschlossen hat. |
+| `watch(element, { onBack, isOpen })` | Beobachtet ein Element. Bleibt es nach `onBack` offen, bleibt es im Stapel. |
+| `up()` | Dasselbe wie „Zurück“, für einen Knopf im Spiel. |
+| `sync()` | Nach `history.replaceState(history.state, '', …)` aufrufen. |
+
+- Mehrere Änderungen in einem Zug zählen als eine. Ersetzt ein Fenster ein anderes, wächst der Stapel nicht.
+- Fenster überleben ein Neuladen nicht. Das Spiel meldet sie beim Start neu, wenn es sie wieder öffnet.
+- Laufende Partie ohne Adresse: `open(pause)` beim Start der Partie. „Zurück“ pausiert. Beim Weiterspielen ruft das Spiel `open(pause)` erneut auf.
+- Das Modul zeichnet nichts und braucht keine anderen Teile des Kerns. Ein Spiel ohne Module bindet eine Kopie der Datei ein.
 
 Prüfung im Browser-Test: Öffne eine Unterseite, gehe ins Menü, starte eine Partie und gehe wieder ins Menü. Danach nennt `Page.getNavigationHistory` (Chrome DevTools Protocol) denselben `currentIndex` wie nach dem Start.
 
@@ -766,6 +791,7 @@ Prüfung im Browser-Test: Öffne eine Unterseite, gehe ins Menü, starte eine Pa
 | E25 | 25.12.2026 | Eine Speicherdatei pro Konto und Spiel im Gate, Inhalt für den Kern unlesbar (Kapitel 8.11) | Wunsch des Inhabers: Das Spiel erzeugt die Datei, der Kern legt sie nur ab. Passt für jedes Spiel, ohne neue Bindung | Abgleich einzelner Werte im Kern; ein eigenes Durable Object pro Konto |
 | E26 | 25.12.2026 | Der Service Worker übernimmt eine Version nur, wenn alle Dateien zu ihren Fingerabdrücken passen. Werkzeug und Vorlage liegen im Kern, jedes Spiel hat eine Kopie | Cloudflare lieferte nach einem Deploy kurz gemischte Fassungen (Polimetris Puzzles 0.9.0) | Nur `cache: 'reload'`: umgeht nur den Browser-Cache; Dateinamen mit Prüfsumme: braucht in jedem Spiel einen Build |
 | E27 | 26.12.2026 | Der Verlauf enthält nur den Weg vom Menü zur Ansicht (Kapitel 8.12). Vorlage im Kern, jedes Spiel hat eine Kopie | Die Zurück-Taste führte in Polimetris, Käsekästchen und Des Würfels Wege vom Menü auf alte Seiten, statt „Weiterspielen oder beenden“ zu zeigen | Zähler im Speicher der Seite (nach Neuladen falsch); eigene Regel in der App (kennt das Menü des Spiels nicht) |
+| E28 | 26.12.2026 | Navigation als Modul `truegames-core/navigation` mit Ansichten und Fenstern im selben Stapel (Kapitel 8.12). Ersetzt die Vorlage aus E27 | Wunsch des Inhabers: Web-Apps sollen sich wie gestapelte Ansichten einer Android-App verhalten. Neun von zehn Spielen binden den Kern schon ein | Kopiervorlage in jedem Spiel; Navigation API des Browsers (fehlt in älteren WebViews) |
 | E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
 
 ## 10. Qualitätsanforderungen
