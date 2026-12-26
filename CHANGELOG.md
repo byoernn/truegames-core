@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.13.1 – 26.12.2026
+
+- Behoben: `CORE_VERSION` nannte seit 0.11.0 noch 0.10.0. Die Diagnose zeigte darum eine alte Kernversion. Ein Test vergleicht den Wert jetzt mit `version.txt`.
+- Doku: `docs/standard.md` zeigt den Stand der Spiele je Baustein.
+
 ## 0.13.0 – 26.12.2026
 
 Navigation wie in einer Android-App (E28, `docs/architektur.md`, Kapitel 8.12).

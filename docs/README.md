@@ -1,6 +1,6 @@
 # Dokumentation
 
-Stand: 22.12.2026
+Stand: 26.12.2026
 
 | Datei | Inhalt |
 | --- | --- |
@@ -8,12 +8,14 @@ Stand: 22.12.2026
 | [betrieb.md](betrieb.md) | `truegames-id` einrichten, Anbieter, Bindung im Spiel |
 | [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md) | Spielbeschreibung Käsekästchen, im Repo `kaesekaestchen` |
 | [schreibregeln.md](schreibregeln.md) | Aufbau und Schreibregeln für die Doku aller TrueGames-Repos |
+| [standard.md](standard.md) | Welches Spiel nutzt welchen Baustein des Kerns |
 | [versionen.md](versionen.md) | Versionen und Releases: `version.txt`, `CHANGELOG.md`, Action legt Tag an, Update nur mit passenden Dateien (für alle Repos) |
 
 ## Offene Punkte
 
-- [ ] Navigation (E28) in alle Spiele übernehmen.
-- [ ] Update-Prüfung (E26) in die Spiele übernehmen, je mit dem nächsten Release. Fertig: Polimetris Puzzles 0.9.1. Offen: Polimetris, Querschläger, Käsekästchen, Bildpuzzelei, Des Würfels Wege, Seelenriss, Gewächshaus 7. Stack & Siege lädt zuerst aus dem Netz und mischt höchstens bis zum nächsten Start. Driftholm hat keinen Service Worker.
+- [x] Navigation (E28) in die Spiele des Katalogs übernommen (26.12.2026). Offen: Polimetris (eigener Verlauf mit gleichem Verhalten), Driftholm (Playtest).
+- [x] Update-Prüfung (E26) in alle Spiele mit Service Worker und Cache zuerst übernommen (26.12.2026), siehe [standard.md](standard.md).
+- [ ] Lücken aus [standard.md](standard.md) schließen: Export des Spielstands in Polimetris und Bildpuzzelei, Release-Schema in Bildpuzzelei, Seelenriss, Stack & Siege, Querschläger, Polimetris und Driftholm.
 
 - [ ] Deploy eines Spiels mit dem Online-Teil (v0.2.0) auf `workers.dev`: wartet auf Freigabe des Inhabers.
 - [ ] Google-Test mit der Search Console: Wird `truegames-id.byoernn.workers.dev` als autorisierte Domain akzeptiert? GitHub, Discord und Microsoft gehen laut Doku (Recherche in `architektur.md`, 8.1). Den Test macht der Inhaber im eigenen Google-Konto, sobald `truegames-id` läuft.

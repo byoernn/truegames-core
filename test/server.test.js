@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Test des Servers in workerd (Miniflare): Worker, GameRoom mit SQLite und Hibernation, Gate, RemoteRoom.
 // Ohne installiertes miniflare (z. B. in der Release-Action ohne npm ci) werden diese Tests übersprungen.
 import { test as nodeTest, before, after } from 'node:test';
@@ -137,5 +138,5 @@ test('Gate: höchstens 5 neue Spontan-Partien pro Adresse und Stunde', async () 
 
 test('Health nennt die Versionen', async () => {
   const h = await (await fetch(`${base}/api/v1/health`)).json();
-  assert.deepEqual(h, { ok: true, core: '0.10.0', plugin: '1.0.0' });
+  assert.deepEqual(h, { ok: true, core: readFileSync(new URL('../version.txt', import.meta.url), 'utf8').trim(), plugin: '1.0.0' });
 });
