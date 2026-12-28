@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.14.1 – 28.12.2026
+
+- Behoben: Stürzt ein Spiel-Plugin beim Start einer Online-Partie ab, meldet der Server `plugin_crashed` statt `invalid`. Beim Anlegen lautet der Code `server_error`. Die Ursache steht nur im Protokoll des Servers.
+- Behoben: Scheitert der Start, bleibt die Lobby unverändert. Bisher wurden freie Plätze trotzdem zu KI-Plätzen, und Gäste konnten nicht mehr beitreten.
+- Fehlerhafte Sitzangaben beim Anlegen sind eine Ablehnung mit Code und Status 400.
+
 ## 0.14.0 – 28.12.2026
 
 - Behoben: Stürzt ein Spiel-Plugin mit einem Programmierfehler ab, meldet der Kern jetzt `plugin_crashed` statt `invalid_move`. Die Ursache steht mit `console.error` im Protokoll, im Browser und auf dem Server. Andere Geräte bekommen nur den Code.
