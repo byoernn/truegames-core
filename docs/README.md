@@ -13,7 +13,7 @@ Stand: 28.12.2026
 
 ## Offene Punkte
 
-- [x] Navigation (E28) in die Spiele des Katalogs übernommen (26.12.2026). Polimetris folgte mit 1.24.0. Offen: Driftholm (Playtest).
+- [x] Navigation (E28) in die Spiele des Katalogs übernommen (26.12.2026). Polimetris folgte mit 1.24.0. Driftholm folgte am 28.12.2026 nach dem Spieltest.
 - [x] Update-Prüfung (E26) in alle Spiele mit Service Worker und Cache zuerst übernommen (26.12.2026), siehe [standard.md](standard.md).
 - [ ] Lücken aus [standard.md](standard.md) schließen: Export des Spielstands in Bildpuzzelei, Release-Schema in Bildpuzzelei, Seelenriss, Stack & Siege, Querschläger und Driftholm.
 
