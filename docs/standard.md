@@ -16,7 +16,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | Polimetris Puzzles | 0.9.4 | 0.14.0, Kopie | ✓ 8 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Käsekästchen | 0.15.3 | 0.14.2 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Bildpuzzelei | 0.16.1 | 0.14.0, Kopie | ✓ | ✓ | 2 | ✓ | ✓ | ✓ |
-| Des Würfels Wege | 0.8.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Des Würfels Wege | 0.8.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Querschläger | 0.28.2 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Seelenriss | 0.2.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ 3 | ✓ | ✓ |
 | Gewächshaus 7 | 0.9.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
