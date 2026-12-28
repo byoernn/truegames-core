@@ -14,6 +14,7 @@ Stand: 28.12.2026
 ## Offene Punkte
 
 - [x] Navigation (E28) in die Spiele des Katalogs übernommen (26.12.2026). Polimetris folgte mit 1.24.0. Driftholm folgte am 28.12.2026 nach dem Spieltest.
+- [ ] Eigener Cache je Fassung (Vorlage ab 0.14.4) in die Spiele übernehmen, jeweils mit ihrer nächsten Version: Clocksmith, Querschläger, Gewächshaus 7, Des Würfels Wege, Käsekästchen, Polimetris, Polimetris Puzzles. Stack & Siege hat die Schwachstelle auch, lädt aber zuerst aus dem Netz.
 - [x] Update-Prüfung (E26) in alle Spiele mit Service Worker und Cache zuerst übernommen (26.12.2026), siehe [standard.md](standard.md).
 - [ ] Lücken aus [standard.md](standard.md) schließen: Export des Spielstands in Bildpuzzelei, Release-Schema in Bildpuzzelei, Seelenriss, Stack & Siege, Querschläger und Driftholm.
 

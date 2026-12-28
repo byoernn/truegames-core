@@ -1,12 +1,14 @@
 // Service Worker: Offline-Betrieb. Vorlage aus truegames-core (docs/versionen.md, „Update nur mit passenden Dateien“).
 const PREFIX = 'spiel-';
-const CACHE = PREFIX + 'v0.1.0';
 // './' statt 'index.html': Cloudflare leitet /index.html auf / um.
 const FILES = [
   './'
 ];
 // Fingerabdrücke (SHA-256, gekürzt), erzeugt mit tools/sw-hashes.mjs
 const HASHES = {};
+// Muss nach HASHES stehen. Die Fingerabdrücke gehören zum Namen: Auch bei gleicher Version bekommt jede Fassung ihren
+// eigenen Cache. Sonst überschreibt die Installation die Dateien der laufenden Fassung.
+const CACHE = PREFIX + 'v0.1.0' + '-' + Object.values(HASHES).map((x) => x.slice(0, 8)).join('');
 
 // Kurz nach einem Deploy liefert Cloudflare einzelne Dateien noch in der alten Fassung. Darum zählt nur eine Datei mit
 // passendem Fingerabdruck. Passt sie nach drei Versuchen nicht, scheitert die Installation, und die bisherige Version bleibt.

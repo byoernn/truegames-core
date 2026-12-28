@@ -13,7 +13,7 @@ Alle TrueGames-Repos nutzen dasselbe Schema. Vorbild ist `truegames-android`; Ku
 5. Niemand legt Tags von Hand an. Ein Tag wird nie verschoben oder gelöscht.
 6. Andere Stellen mit der Version lesen `version.txt` oder werden geprüft:
    - `package.json`: Feld `version` muss gleich sein.
-   - Service Worker (`public/sw.js`): Cache-Name enthält `vX.Y.Z`.
+   - Service Worker (`public/sw.js`): Cache-Name enthält `vX.Y.Z` und die Fingerabdrücke der Dateien.
    - Service Worker: Die Fingerabdrücke passen zu den Dateien. Das prüft `tools/sw-hashes.mjs --check`.
    - Android: `build.gradle.kts` liest `version.txt` als `versionName`.
 7. `tools/check-version.mjs` prüft die Regeln 1, 2 und 6. Das npm-Skript `release:check` ruft es auf, bei Bedarf mit den Tests. Die Action führt `release:check` vor dem Release aus.
@@ -24,14 +24,17 @@ Nach einem Deploy verteilt Cloudflare die Dateien nicht überall gleichzeitig. F
 
 Regel: Der Service Worker übernimmt eine Version erst, wenn jede Datei zu ihrem Fingerabdruck passt (SHA-256, gekürzt). Sonst bleibt die bisherige Version, und der Browser versucht es später neu. Die Regel gilt für jedes Spiel, dessen Service Worker Dateien vorab speichert.
 
+Jede Fassung hat ihren eigenen Cache. Darum enthält der Cache-Name neben der Version auch die Fingerabdrücke. Enthält er nur die Version und ändert sich eine Datei ohne neue Versionsnummer, überschreibt die Installation die Dateien der laufenden Fassung. Dann laden alte und neue Teile gemischt.
+
 ### Einbau in ein Spiel
 
 1. Kopiere `tools/sw-hashes.mjs`.
-2. Übernimm aus `templates/sw.js` die Konstante `HASHES`, die Funktion `load` und den Handler für `install`. Die Dateiliste heißt `FILES`. Ruft das Spiel im Handler `skipWaiting()` auf, bleibt der Aufruf am Ende der Kette stehen.
+2. Übernimm aus `templates/sw.js` die Konstante `HASHES`, die Funktion `load` und den Handler für `install`. Die Dateiliste heißt `FILES`. Übernimm auch die Zeile `const CACHE` und setze sie hinter `HASHES`. `PREFIX` und Version bleiben die des Spiels. Ruft das Spiel im Handler `skipWaiting()` auf, bleibt der Aufruf am Ende der Kette stehen.
 3. Schreibe die Fingerabdrücke mit `node tools/sw-hashes.mjs`. Das ist nach jeder Änderung an einer ausgelieferten Datei der letzte Schritt.
 4. Erzeugt ein Build die Dateien, rufe das Werkzeug am Ende des Builds mit der gebauten Datei auf: `node tools/sw-hashes.mjs dist/sw.js`.
 5. Ergänze `release:check` um `node tools/sw-hashes.mjs --check`. Mit Build prüft der Test des Spiels die gebaute Datei.
 6. Stelle im Browser-Test einen halb verteilten Deploy nach: neue `sw.js`, alte Skriptdatei. Die bisherige Version muss weiterlaufen.
+7. Stelle auch eine geänderte Datei bei gleicher Versionsnummer nach. Der Cache der laufenden Fassung muss gleich bleiben.
 
 ### Nach dem Deploy
 

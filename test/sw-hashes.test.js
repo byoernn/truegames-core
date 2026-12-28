@@ -16,8 +16,8 @@ const NEW = { 'index.html': '<p>neu</p>', 'game.js': 'neu', 'style.css': 'p{}' }
 const stamped = stamp(SW, (f) => NEW[f]);
 
 /** Startet sw.js in einer nachgebauten Umgebung. serve(datei, abruf) liefert Text oder null für 404. */
-function worker(source, serve) {
-  const on = {}, stores = new Map(), asked = {};
+function worker(source, serve, stores = new Map()) {
+  const on = {}, asked = {};
   const caches = {
     open: async (n) => { if (!stores.has(n)) stores.set(n, new Map()); const m = stores.get(n); return { put: async (k, r) => { m.set(k, await r.text()); } }; },
   };
@@ -35,6 +35,14 @@ function worker(source, serve) {
   return { asked, stores, install: () => { let p; on.install({ waitUntil: (x) => { p = x; } }); return p; } };
 }
 
+/** Der einzige Cache. Sein Name beginnt mit Präfix und Version. */
+function only(stores) {
+  assert.equal(stores.size, 1);
+  const [[name, files]] = stores;
+  assert.match(name, /^spiel-v0\.1\.0-/);
+  return files;
+}
+
 test('Dateiliste: beide Anführungszeichen, ohne auskommentierte Zeilen', () => {
   assert.deepEqual(files(SW), ['./', 'game.js', 'style.css']);
   assert.throws(() => files('const FILES = [];'), /leer/);
@@ -50,7 +58,18 @@ test('Stempeln ist wiederholbar und bemerkt jede Änderung', () => {
 test('Alle Dateien passen: Version wird gespeichert', async () => {
   const w = worker(stamped, (f) => NEW[f]);
   await w.install();
-  assert.deepEqual(Object.fromEntries(w.stores.get('spiel-v0.1.0')), { './': NEW['index.html'], 'game.js': 'neu', 'style.css': 'p{}' });
+  assert.deepEqual(Object.fromEntries(only(w.stores)), { './': NEW['index.html'], 'game.js': 'neu', 'style.css': 'p{}' });
+});
+
+test('Neue Fassung mit gleicher Versionsnummer lässt den Cache der laufenden Fassung unberührt', async () => {
+  for (const name of Object.keys(NEW)) {
+    const later = { ...NEW, [name]: 'später' }, first = worker(stamped, (f) => NEW[f]);
+    await first.install();
+    const running = only(first.stores), before = Object.fromEntries(running);
+    await worker(stamp(stamped, (f) => later[f]), (f) => later[f], first.stores).install();
+    assert.deepEqual(Object.fromEntries(running), before, name);
+    assert.equal(first.stores.size, 2, name);
+  }
 });
 
 test('Halb verteilter Deploy: Installation scheitert, nichts wird gespeichert', async () => {
@@ -64,7 +83,7 @@ test('Neue Fassung oder Datei kommt beim zweiten Versuch an', async () => {
   for (const first of ['alt', null]) {
     const w = worker(stamped, (f, n) => (f === 'game.js' && n === 1 ? first : NEW[f]));
     await w.install();
-    assert.equal(w.stores.get('spiel-v0.1.0').get('game.js'), 'neu');
+    assert.equal(only(w.stores).get('game.js'), 'neu');
   }
 });
 

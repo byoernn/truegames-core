@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.14.4 – 28.12.2026
+
+- Behoben in der Vorlage `templates/sw.js`: Der Cache-Name enthält jetzt auch die Fingerabdrücke der Dateien. Bisher überschrieb eine neue Fassung mit gleicher Versionsnummer die Dateien der laufenden Fassung.
+- Für Spiele: Übernimm die Zeile `const CACHE` aus der Vorlage und setze sie hinter `HASHES` (`docs/versionen.md`). Am Kern selbst ändert sich nichts.
+
 ## 0.14.3 – 28.12.2026
 
 - `truegames-diag`: Clocksmith (`clocksmith`) in `SERVICES`.
