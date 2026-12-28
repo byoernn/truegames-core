@@ -30,7 +30,9 @@ export function createGameWorker({ plugin, salt = 'truegames', client = plugin.i
       }
       try {
         return await api(request, env, url, plugin, env.TG_SALT || salt, client);
-      } catch {
+      } catch (e) {
+        // Ursache nur ins Protokoll, ohne Adresse und Kopfzeilen der Anfrage
+        console.error('server_error', e?.stack || e);
         return json({ error: 'server_error' }, 500);
       }
     },
@@ -67,6 +69,7 @@ async function api(request, env, url, plugin, salt, client) {
     if (text.length > JSON_LIMIT) return json({ error: 'too_large' }, 413);
     let body;
     try { body = JSON.parse(text); } catch { return json({ error: 'invalid' }, 400); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'invalid' }, 400);
     const s = await sessionFrom(request, env);
     const allowed = s
       ? (await gate.hit('account', s.pid)) && (await gate.hit('accountDay', s.pid))
@@ -86,6 +89,7 @@ async function api(request, env, url, plugin, salt, client) {
       if (res.ok) await gate.count('created');
       return json(out, res.ok ? 201 : res.status);
     }
+    console.error('server_error', 'code_taken'); // fünfmal kein freier Code
     return json({ error: 'server_error' }, 500);
   }
 

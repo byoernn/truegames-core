@@ -63,6 +63,21 @@ Ohne `ID`, `ID_URL` oder `SESSION_SECRET` meldet `/api/v1/auth/config` `enabled:
 
 `truegames-id` schreibt eigene Zeilen (`id_error`, `passkey_report`) in Workers Logs. Request-Metadaten wie IP-Adresse und Header sind ausgeschaltet (`invocation_logs = false`). Cloudflare speichert 7 Tage. Lesen: `POST /accounts/{id}/workers/observability/telemetry/query` mit Filter `$metadata.service = truegames-id`. `wrangler tail` geht aus Cloud-Sessions nicht, weil der Host `tail.developers.workers.dev` gesperrt ist.
 
+## Fehler im Server eines Spiels
+
+Der Kern schreibt unerwartete Fehler mit Ursache über `console.error`: `server_error` (Worker), `room_error` (GameRoom) und `plugin_crashed` (Spiel-Plugin). Adresse und Kopfzeilen der Anfrage schreibt er nicht mit.
+
+Achtung: Cloudflare speichert diese Zeilen nur, wenn die `wrangler.toml` des Spiels Workers Logs einschaltet. Ohne diesen Abschnitt gehen sie verloren:
+
+```toml
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = false
+```
+
+Lesen wie bei `truegames-id`, mit dem Namen des Spiels als `$metadata.service`. Prüfe vor dem Einschalten den Datenschutztext des Spiels.
+
 ## Diagnose-Collector truegames-diag
 
 - Deploy aus dem Repo-Wurzelverzeichnis: `npx wrangler deploy --config diag/wrangler.toml`.
