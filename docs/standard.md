@@ -4,7 +4,7 @@ Stand: 28.12.2026 · Status: abgenommen · Schreibregeln: [schreibregeln.md](sch
 
 Diese Datei zeigt, welches Spiel welchen gemeinsamen Baustein nutzt. Grundlage ist der Code auf `main` am 28.12.2026. Wer ein Spiel ändert, trägt die Zeile hier nach.
 
-Seit dem 28.12.2026 nutzen alle Spiele im Katalog Kern 0.14.0. Die Diagnose nennt damit die richtige Kernversion. Driftholm bleibt bei 0.8.1.
+Seit dem 28.12.2026 nutzen alle Spiele im Katalog Kern 0.14.0 oder neuer. 0.14.1 ändert nur den Server für Online-Partien, darum nutzt es nur Käsekästchen. Die Diagnose nennt damit die richtige Kernversion. Driftholm bleibt bei 0.8.1.
 
 Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter der Tabelle
 
@@ -14,7 +14,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Polimetris | 1.24.2 | 0.14.0, Kopie | ✓ | ✓ | ✓ 1 | ✓ | ✓ | ✓ |
 | Polimetris Puzzles | 0.9.4 | 0.14.0, Kopie | ✓ 8 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Käsekästchen | 0.15.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Käsekästchen | 0.15.2 | 0.14.1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Bildpuzzelei | 0.16.1 | 0.14.0, Kopie | ✓ | ✓ | 2 | ✓ | ✓ | ✓ |
 | Des Würfels Wege | 0.8.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Querschläger | 0.28.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
