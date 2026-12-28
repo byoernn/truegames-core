@@ -1,10 +1,10 @@
 # Stand der Spiele
 
-Stand: 26.12.2026 · Status: abgenommen · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
-Diese Datei zeigt, welches Spiel welchen gemeinsamen Baustein nutzt. Grundlage ist der Code auf `main` am 26.12.2026. Wer ein Spiel ändert, trägt die Zeile hier nach.
+Diese Datei zeigt, welches Spiel welchen gemeinsamen Baustein nutzt. Grundlage ist der Code auf `main` am 28.12.2026. Wer ein Spiel ändert, trägt die Zeile hier nach.
 
-Die Spiele mit Kern 0.13.0 melden in der Diagnose noch die Kernversion 0.10.0. Kern 0.13.1 behebt das mit dem nächsten Release des Spiels.
+Seit dem 28.12.2026 nutzen alle Spiele im Katalog Kern 0.14.0. Die Diagnose nennt damit die richtige Kernversion. Driftholm bleibt bei 0.8.1.
 
 Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter der Tabelle
 
@@ -12,15 +12,15 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 
 | Spiel | Version | Kern | Diagnose | Navigation (E28) | Dateien (E23) | Partie nach Neuladen | Fortschritt | Update-Prüfung (E26) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Polimetris | 1.24.1 | 0.13.1, Kopie | ✓ | ✓ | ✓ 1 | ✓ | ✓ | ✓ |
-| Polimetris Puzzles | 0.9.3 | 0.13.0, Kopie | ✓ 8 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Käsekästchen | 0.15.0 | 0.13.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Bildpuzzelei | 0.16.0 | 0.13.0, Kopie | ✓ | ✓ | 2 | ✓ | ✓ | ✓ |
-| Des Würfels Wege | 0.8.0 | 0.13.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Querschläger | 0.28.0 | 0.8.1, Navigation 0.13.0, Kopie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Seelenriss | 0.2.0 | 0.13.0 | ✓ | ✓ | ✓ | ✓ 3 | ✓ | ✓ |
-| Gewächshaus 7 | 0.9.0 | 0.13.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Stack & Siege | 1.5.0 | 0.13.0, Kopie | ✓ | ✓ | ✓ | ✓ 4 | ✓ | – 5 |
+| Polimetris | 1.24.2 | 0.14.0, Kopie | ✓ | ✓ | ✓ 1 | ✓ | ✓ | ✓ |
+| Polimetris Puzzles | 0.9.4 | 0.14.0, Kopie | ✓ 8 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Käsekästchen | 0.15.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Bildpuzzelei | 0.16.1 | 0.14.0, Kopie | ✓ | ✓ | 2 | ✓ | ✓ | ✓ |
+| Des Würfels Wege | 0.8.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Querschläger | 0.28.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Seelenriss | 0.2.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ 3 | ✓ | ✓ |
+| Gewächshaus 7 | 0.9.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Stack & Siege | 1.5.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ 4 | ✓ | – 5 |
 | Driftholm | 1.0.0 | 0.8.1 | ✓ | 6 | – | 7 | ✗ | – 5 |
 
 1. Polimetris sichert den Spielstand als eine Datei. Laden ersetzt den ganzen Stand.
