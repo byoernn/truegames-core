@@ -1,13 +1,13 @@
 # Dokumentation
 
-Stand: 26.12.2026
+Stand: 28.12.2026
 
 | Datei | Inhalt |
 | --- | --- |
 | [architektur.md](architektur.md) | Architektur von Kern und `truegames-id` nach arc42 |
 | [betrieb.md](betrieb.md) | `truegames-id` einrichten, Anbieter, Bindung im Spiel |
 | [kaesekaestchen/docs/spiel.md](https://github.com/byoernn/kaesekaestchen/blob/main/docs/spiel.md) | Spielbeschreibung Käsekästchen, im Repo `kaesekaestchen` |
-| [schreibregeln.md](schreibregeln.md) | Aufbau und Schreibregeln für die Doku aller TrueGames-Repos |
+| [schreibregeln.md](schreibregeln.md) | Ablage der Doku, Verweis auf die Schreibregeln, Zusätze für TrueGames |
 | [standard.md](standard.md) | Welches Spiel nutzt welchen Baustein des Kerns |
 | [versionen.md](versionen.md) | Versionen und Releases: `version.txt`, `CHANGELOG.md`, Action legt Tag an, Update nur mit passenden Dateien (für alle Repos) |
 
