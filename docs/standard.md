@@ -47,6 +47,29 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | Stack & Siege | ✗ | ✗ | ✓ |
 | Driftholm | ✗ | ✗ | ✗ |
 
-## 3. Grenzen der Prüfung
+## 3. Regel: Ein Tipp direkt nach einem Wisch kommt an
+
+Chromium deutet einen schnellen Wisch auf dem Spielfeld als eigene Geste. Danach verschluckt es den nächsten Klick, auch auf einem Knopf daneben. `touch-action: none` reicht dagegen nicht.
+
+1. Eine Fläche, auf der man zieht oder wischt, muss Berührungen für sich beanspruchen. Dazu gehören Spielfeld, ziehbare Teile und Griffe.
+
+   ```js
+   export function ownTouch(el) {
+     el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+   }
+   ```
+
+2. Auf dieser Fläche entsteht aus Berührungen kein `click` mehr. Werte dort `pointerup` aus. Liegen Knöpfe in der Fläche, nimm sie aus: `!e.target.closest('button')`.
+3. Eine Fläche in einer scrollenden Liste darf `touchstart` nicht abfangen, sonst scrollt die Liste nicht mehr. Fange dort `touchmove` ab, aber nur, wenn die erste Bewegung waagerecht ist. Vorlage: `attachDrag()` in `src/ui/settingsMenu.ts` von Driftholm.
+4. Ein Browser-Test muss die Regel prüfen: Wisch ohne Pausen über `Input.dispatchTouchEvent`, dann sofort ein Tipp auf einen Knopf. Mit Pausen zwischen den Bewegungen tritt der Fehler nicht auf. Vorlage: `test/e2e/tipp-nach-wisch.mjs` in Des Würfels Wege.
+
+| Spiel | Stand am 28.12.2026 |
+| --- | --- |
+| Driftholm, Des Würfels Wege, Gewächshaus 7, Bildpuzzelei | behoben, mit Browser-Test |
+| Querschläger | Schutz und Browser-Test vorhanden |
+| Käsekästchen, Polimetris, Polimetris Puzzles | Schutz im Code vorhanden, an diesem Tag nicht neu getestet |
+| Seelenriss, Stack & Siege | getestet, nicht betroffen, kein eigener Test im Repo |
+
+## 4. Grenzen der Prüfung
 
 Alle Prüfungen liefen in Chromium mit Handy-Maßen. Die Zurück-Taste in der TrueGames-App prüft nur ein echtes Handy. Safari und Firefox sind nicht geprüft.
