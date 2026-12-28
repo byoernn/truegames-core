@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.14.2 – 28.12.2026
+
+- Behoben: Der Worker schreibt die Ursache unerwarteter Fehler ins Protokoll (`server_error`), ohne Adresse und Kopfzeilen der Anfrage. Bisher ging sie verloren.
+- Behoben: Eine Anfrage ohne Objekt, zum Beispiel `null`, lehnt der Server beim Anlegen mit `invalid` ab. Bisher galt sie als Serverfehler.
+- Neu in `docs/betrieb.md`: So speichert Cloudflare die Fehler eines Spiels.
+
 ## 0.14.1 – 28.12.2026
 
 - Behoben: Stürzt ein Spiel-Plugin beim Start einer Online-Partie ab, meldet der Server `plugin_crashed` statt `invalid`. Beim Anlegen lautet der Code `server_error`. Die Ursache steht nur im Protokoll des Servers.
