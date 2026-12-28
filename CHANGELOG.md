@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.3 – 28.12.2026
+
+- `truegames-diag`: Clocksmith (`clocksmith`) in `SERVICES`.
+
 ## 0.14.2 – 28.12.2026
 
 - Behoben: Der Worker schreibt die Ursache unerwarteter Fehler ins Protokoll (`server_error`), ohne Adresse und Kopfzeilen der Anfrage. Bisher ging sie verloren.
