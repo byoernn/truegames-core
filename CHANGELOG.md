@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.14.0 – 28.12.2026
+
+- Behoben: Stürzt ein Spiel-Plugin mit einem Programmierfehler ab, meldet der Kern jetzt `plugin_crashed` statt `invalid_move`. Die Ursache steht mit `console.error` im Protokoll, im Browser und auf dem Server. Andere Geräte bekommen nur den Code.
+- Ausnahmen mit einem Text in `code` bleiben eine Ablehnung mit diesem Code.
+- Beim Umstieg: Zeigt ein Spiel Texte je Fehlercode, braucht es einen Text für `plugin_crashed`.
+
 ## 0.13.1 – 26.12.2026
 
 - Behoben: `CORE_VERSION` nannte seit 0.11.0 noch 0.10.0. Die Diagnose zeigte darum eine alte Kernversion. Ein Test vergleicht den Wert jetzt mit `version.txt`.
