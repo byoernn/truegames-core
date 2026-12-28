@@ -32,8 +32,12 @@ export function validatePlugin(p) {
   return true;
 }
 
-/** Eine Ausnahme mit Text in code ist eine Ablehnung. Alles andere ist ein Programmierfehler und behält seine Ursache. */
-function failure(e) {
+/**
+ * Übersetzt eine Ausnahme aus einem Plugin. Text in code ist eine Ablehnung, alles andere ein Programmierfehler mit Ursache.
+ * Der Aufrufer protokolliert cause und sendet es nie an andere Geräte.
+ * @returns {{ error: string, cause?: unknown }}
+ */
+export function failure(e) {
   return typeof e?.code === 'string' && e.code ? { error: e.code } : { error: 'plugin_crashed', cause: e };
 }
 

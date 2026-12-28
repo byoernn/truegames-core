@@ -4,7 +4,6 @@ import { DurableObject } from 'cloudflare:workers';
 import { RoomLogic } from './room-logic.js';
 import { sqliteStore } from './sqlite-store.js';
 import { sha256 } from '../shared/protocol.js';
-import { PluginError } from '../shared/engine.js';
 import { verify } from '../shared/crypto.js';
 
 /** Liefert die Klasse GameRoom für ein Plugin: `export class GameRoom extends createGameRoom(plugin) {}` */
@@ -48,8 +47,10 @@ export function createGameRoom(plugin, { limits } = {}) {
           const out = await this.logic.create({ ...body, code });
           return Response.json(out);
         } catch (e) {
-          const status = e instanceof PluginError || e?.code ? 400 : 500;
-          return Response.json({ error: e?.code || 'invalid' }, { status });
+          if (typeof e?.code === 'string' && e.code) return Response.json({ error: e.code }, { status: 400 });
+          // Programmierfehler oder Speicher: Ursache nur ins Protokoll
+          console.error('room_error', e?.stack || e);
+          return Response.json({ error: 'server_error' }, { status: 500 });
         }
       }
       if (request.method === 'GET') {

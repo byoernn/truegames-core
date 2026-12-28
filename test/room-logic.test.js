@@ -110,6 +110,7 @@ test('KI zieht im Alarm; leere Einladen-Sitze werden beim Start KI', async () =>
   await env.send(env.room, host, { t: 'hello', seatKeys: [hostKey] });
   await env.send(env.room, host, { t: 'start' });
   assert.equal(env.room.seats[1].kind, 'ai');
+  assert.equal((await env.store.load()).seats[1].kind, 'ai');
   let guard = 0;
   while (!env.room.match.result && guard++ < 50) {
     const active = env.room.match.state.order[env.room.match.state.turn];
@@ -247,4 +248,55 @@ test('Programmierfehler im Plugin: Code an das Gerät, Ursache nur ins Protokoll
   assert.equal(env.last(host, 'error').code, 'plugin_crashed');
   assert.doesNotMatch(JSON.stringify(host.inbox), /geheim/);
   assert.match(String(log.mock.calls[0].arguments[1]), /TypeError.*geheim/);
+});
+
+/** Lobby mit Ana und einem offenen Platz; startFails tauscht vor dem Start das Plugin. */
+async function failedStart(t, broken) {
+  const log = t.mock.method(console, 'error', () => {});
+  const env = setup();
+  await created(env);
+  const host = env.connect();
+  await env.send(env.room, host, { t: 'hello', seatKeys: [hostKey] });
+  const before = { seats: structuredClone(env.room.seats), saved: await env.store.load() };
+  env.room.plugin = { ...plugin, ...broken };
+  await env.send(env.room, host, { t: 'start' });
+  return { env, host, before, log };
+}
+
+test('Start: Programmierfehler im Plugin meldet plugin_crashed, Ursache nur ins Protokoll', async (t) => {
+  for (const name of ['options', 'setup', 'result']) {
+    const { env, host, log } = await failedStart(t, { [name]: () => undefined.geheim });
+    assert.equal(env.last(host, 'error').code, 'plugin_crashed', name);
+    assert.doesNotMatch(JSON.stringify(host.inbox), /geheim/, name);
+    assert.match(String(log.mock.calls.at(-1)?.arguments[1]), /TypeError.*geheim/, name);
+    log.mock.restore();
+  }
+});
+
+test('Start: Ablehnung des Plugins behält ihren Code und steht nicht im Protokoll', async (t) => {
+  const { env, host, log } = await failedStart(t, { setup() { throw Object.assign(new Error('x'), { code: 'zu_wenig_karten' }); } });
+  assert.equal(env.last(host, 'error').code, 'zu_wenig_karten');
+  assert.equal(log.mock.callCount(), 0);
+});
+
+test('Start: Nach einem Fehlschlag bleibt die Lobby unverändert und benutzbar', async (t) => {
+  const { env, before } = await failedStart(t, { setup: () => undefined.geheim });
+  assert.deepEqual(env.room.seats, before.seats);
+  assert.deepEqual(await env.store.load(), before.saved);
+  assert.equal(env.room.game.status, 'lobby');
+  assert.equal(env.room.match, null);
+  env.room.plugin = plugin;
+  const guest = env.connect();
+  await env.send(env.room, guest, { t: 'hello' });
+  await env.send(env.room, guest, { t: 'join', seat: 1, name: 'Ben', seatKey: newSeatKey() });
+  assert.equal(env.last(guest, 'error'), undefined);
+  assert.equal(env.room.seats[1].name, 'Ben');
+});
+
+test('Anlegen: kaputte Eingaben sind eine Ablehnung mit Code', async () => {
+  const here = { kind: 'here', name: 'Ana' };
+  for (const [args, code] of [[{ seats: [here, null] }, 'bad_seat_kind'], [{ seats: [here, 7] }, 'bad_seat_kind'], [{ seats: null }, 'bad_seat_count'],
+    [{ seats: [here, { kind: 'invite' }], seatKeys: null }, 'bad_seat_key']]) {
+    await assert.rejects(setup().room.create({ code: 'ABCDEF', options: { max: 100 }, seed: 1, ...args }), { code });
+  }
 });

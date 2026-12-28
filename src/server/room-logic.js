@@ -4,7 +4,7 @@
 // Sitze online:  { seat, kind: 'human' | 'ai', level?, name?, color, guestHash?, pid?, status: 'open' | 'active' | 'resigned' }
 // Ein Sitz gilt für ein Gerät mit passendem Sitz-Schlüssel (guestHash) und für jede Sitzung mit passendem pid.
 // Partie-Status: 'lobby' → 'running' → 'ended'
-import { createMatch, apply, resume, undoable, activeSeats, viewOf, chooseAi, normalizeSeats, PluginError } from '../shared/engine.js';
+import { createMatch, apply, resume, undoable, activeSeats, viewOf, chooseAi, normalizeSeats, PluginError, failure } from '../shared/engine.js';
 import { checkName, sameName } from '../shared/names.js';
 import { parseClientMessage, REACTIONS, isCode } from '../shared/protocol.js';
 
@@ -82,14 +82,16 @@ export class RoomLogic {
   /**
    * Partie anlegen. seats: [{ kind: 'here' | 'ai' | 'invite', name?, level?, color? }],
    * seatKeys: { [seat]: key } für die Sitze des Gastgebers (kind 'here').
-   * Liefert { code, seats } oder wirft PluginError.
+   * Liefert { code, seats }.
+   * Scheitert: wirft eine Ausnahme mit code, wenn Eingabe oder Plugin die Partie ablehnt.
+   *   Eine Ausnahme ohne code ist ein Programmierfehler; der Aufrufer protokolliert sie.
    */
   async create({ code, options, seats, seatKeys = {}, seed, hostPid = null }) {
     await this.load();
     if (this.game) throw new PluginError('code_taken');
     if (!Array.isArray(seats) || seats.length > this.limits.maxSeats) throw new PluginError('bad_seat_count');
     // Prüfen wie lokal: Namen, Farben, Stufen; Optionen über das Plugin.
-    const norm = normalizeSeats(this.plugin, seats.map((s) => ({ ...s, kind: s.kind === 'here' ? 'here' : s.kind })), { maxSeats: this.limits.maxSeats });
+    const norm = normalizeSeats(this.plugin, seats, { maxSeats: this.limits.maxSeats });
     const opts = this.plugin.options(options ?? {}, { playerCount: norm.length });
     const now = this.now();
     let host = -1;
@@ -98,7 +100,7 @@ export class RoomLogic {
       const s = norm[i];
       if (s.kind === 'ai') { list.push({ seat: i, kind: 'ai', level: s.level, name: s.name, color: s.color, status: 'active' }); continue; }
       if (s.kind === 'here') {
-        const key = seatKeys[i];
+        const key = seatKeys?.[i];
         const validKey = typeof key === 'string' && key.length >= 16 && key.length <= 64;
         if (!validKey && !hostPid) throw new PluginError('bad_seat_key');
         const seat = { seat: i, kind: 'human', name: s.name, color: s.color, status: 'active' };
@@ -350,12 +352,19 @@ export class RoomLogic {
     }
   }
 
+  /**
+   * Partie starten. Leere Einladen-Sitze werden KI.
+   * Sichert zu: Scheitert der Start, bleibt die Lobby unverändert.
+   * Scheitert: 'seats_open', ein Code aus createMatch oder des Plugins, 'plugin_crashed' bei einem Programmierfehler im Plugin.
+   * Liefert null oder den Fehlercode.
+   */
   async #start(all) {
     const g = this.game;
     // Leere Einladen-Sitze werden KI (Stufe 2, oder die höchste, wenn es weniger gibt).
     const level = Math.min(2, this.plugin.ai?.levels ?? 0);
     const engineSeats = [];
-    for (const s of this.seats) {
+    const seats = this.seats.map((s) => ({ ...s }));
+    for (const s of seats) {
       if (s.kind === 'human' && s.status === 'open') {
         if (!level) return 'seats_open';
         s.kind = 'ai';
@@ -368,8 +377,11 @@ export class RoomLogic {
     try {
       this.match = createMatch(this.plugin, { options: g.options, seats: engineSeats, seed: g.seed, maxSeats: this.limits.maxSeats });
     } catch (e) {
-      return e.code || 'invalid';
+      const { error, cause } = failure(e);
+      if (error === 'plugin_crashed') console.error('plugin_crashed', cause?.stack || cause);
+      return error;
     }
+    this.seats = seats;
     const now = this.now();
     g.status = 'running';
     g.startedAt = now;

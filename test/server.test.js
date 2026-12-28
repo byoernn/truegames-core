@@ -44,6 +44,17 @@ test('Ungültige Partie wird abgelehnt', async () => {
   assert.equal((await r.json()).error, 'bad_max');
 });
 
+test('Anlegen: Programmierfehler im Plugin ist server_error, ohne Einzelheiten für das Gerät', async () => {
+  // Eigene Adresse, damit das Limit für neue Partien die anderen Tests nicht trifft
+  const create = (body) => fetch(`${base}/api/v1/games`, { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.7' }, body: JSON.stringify({ seatKeys: { 0: 'k'.repeat(32) }, ...body }) });
+  const crash = await create({ options: { crash: true }, seats: [{ kind: 'here', name: 'A' }, { kind: 'invite' }] });
+  assert.equal(crash.status, 500);
+  assert.deepEqual(await crash.json(), { error: 'server_error' });
+  const bad = await create({ options: { max: 100 }, seats: [{ kind: 'here', name: 'A' }, null] });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(await bad.json(), { error: 'bad_seat_kind' });
+});
+
 test('Online-Partie: Gastgeber und Gast über RemoteRoom bis zum Ende', async () => {
   const hostKeys = memKeys();
   const host = await (await RemoteRoom.create({ plugin, base, keys: hostKeys, options: { max: 1000 }, seats: [{ kind: 'here', name: 'Ana' }, { kind: 'invite' }] })).ready;
