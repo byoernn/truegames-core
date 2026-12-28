@@ -17,7 +17,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | Käsekästchen | 0.15.2 | 0.14.1 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Bildpuzzelei | 0.16.1 | 0.14.0, Kopie | ✓ | ✓ | 2 | ✓ | ✓ | ✓ |
 | Des Würfels Wege | 0.8.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Querschläger | 0.28.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Querschläger | 0.28.2 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Seelenriss | 0.2.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ 3 | ✓ | ✓ |
 | Gewächshaus 7 | 0.9.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Stack & Siege | 1.5.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ 4 | ✓ | – 5 |
