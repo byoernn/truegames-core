@@ -15,11 +15,11 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | Polimetris | 1.24.2 | 0.14.0, Kopie | ✓ | ✓ | ✓ 1 | ✓ | ✓ | ✓ |
 | Polimetris Puzzles | 0.9.4 | 0.14.0, Kopie | ✓ 8 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Käsekästchen | 0.15.3 | 0.14.2 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Bildpuzzelei | 0.16.1 | 0.14.0, Kopie | ✓ | ✓ | 2 | ✓ | ✓ | ✓ |
+| Bildpuzzelei | 0.16.2 | 0.14.0, Kopie | ✓ | ✓ | 2 | ✓ | ✓ | ✓ |
 | Des Würfels Wege | 0.8.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Querschläger | 0.28.2 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Seelenriss | 0.2.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ 3 | ✓ | ✓ |
-| Gewächshaus 7 | 0.9.1 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Gewächshaus 7 | 0.9.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Stack & Siege | 1.5.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ 4 | ✓ | – 5 |
 | Driftholm | 1.0.0 | 0.14.2 | ✓ 6 | ✓ | – | 7 | ✗ | – 5 |
 
