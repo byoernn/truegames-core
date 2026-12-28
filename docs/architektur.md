@@ -136,7 +136,7 @@ export default {
 
 Rückgängig: Der Kern fragt `undo` nach der Zahl der Einträge. `own` sind die Sitze des Geräts, `mode` ist `local` oder `online`. Dann baut der Kern den Stand aus Startwert und gekürzter Zugliste neu auf. Das Plugin muss dafür keinen Zustand zurückrechnen. Nach einem Update der Regeln kann die Partie einen neuen Ausgangspunkt haben. „Rückgängig“ geht dann nur bis dorthin (Kapitel 8.10).
 
-Der Kern erledigt: Sitze mit den Typen Hier, KI und Einladen, Farben, Gastgeber, Start, die fortlaufende Zugnummer `seq`, KI-Züge, Aufgeben und Markieren als aufgegeben, Rückgängig, Speichern nach jedem Zug, `view` pro Person, Ende, Auslagern, Wiederherstellen und Löschen. Wenn das Plugin eine Ausnahme wirft, lehnt der Kern den Zug ab.
+Der Kern erledigt: Sitze mit den Typen Hier, KI und Einladen, Farben, Gastgeber, Start, die fortlaufende Zugnummer `seq`, KI-Züge, Aufgeben und Markieren als aufgegeben, Rückgängig, Speichern nach jedem Zug, `view` pro Person, Ende, Auslagern, Wiederherstellen und Löschen. Wenn das Plugin eine Ausnahme wirft, lehnt der Kern den Zug ab. Eine Ausnahme mit `code` ist eine Ablehnung mit diesem Code. Jede andere ist ein Programmierfehler: Der Kern meldet `plugin_crashed` und schreibt die Ursache mit `console.error` ins Protokoll.
 
 Echtzeit ist nur vorgesehen: `mode: 'realtime'` und die Nachrichten `input` und `sync` sind reserviert. Der Kern lehnt solche Plugins in API 1 ab. Echtzeit-Spiele bekommen später eine neue API-Version.
 
@@ -551,7 +551,7 @@ Das Token steht im Header `Authorization: Bearer …` oder in der ersten WebSock
 | `ended` | `result`, `reason`, `deleteAt` | Ergebnis |
 | `rematch` | `code` | Neue Partie |
 | `deleted` | – | Gastgeber hat gelöscht |
-| `error` | `code`, `ref?` | `not_your_turn`, `stale_seq`, `invalid_move`, `pass_not_allowed`, `undo_not_allowed`, `archived`, `bad_seat_key`, `bad_name`, `name_taken`, `color_taken`, `game_full`, `already_started`, `rate_limited`, `update_required`, `unsupported` |
+| `error` | `code`, `ref?` | `not_your_turn`, `stale_seq`, `invalid_move`, `pass_not_allowed`, `undo_not_allowed`, `archived`, `bad_seat_key`, `bad_name`, `name_taken`, `color_taken`, `game_full`, `already_started`, `rate_limited`, `update_required`, `unsupported`, `plugin_crashed` |
 
 Stand v0.2.0: Umgesetzt sind `hello` (ohne `token`), `join`, `leave`, `kick`, `rename`, `resetName`, `start`, `move`, `undo`, `resign`, `markResigned`, `react`, `deleteGame` und `ping`. Der Server sendet den Stand nicht als `snapshot`, sondern als Felder `view`, `active`, `seq`, `status`, `result` und `canUndo`. Statt `missed` holt der Client nach einem Abbruch mit `hello` den vollen Stand. Anwesenheit steht als `online` in den Sitzen der Nachricht `lobby`. Ab v0.3.0 gibt es `rematch { code }`: Der Gastgeber legt die Revanche über HTTP an und meldet den Code im alten Raum. Der Server verteilt ihn und nennt ihn in `welcome` und in der Vorschau. Die Vorschau nennt außerdem `active` und `seq`. Kurzreaktionen sind auf eine pro 1,5 s und Gerät begrenzt. `claim`, `token`, `checkpoint`, `restore` und `/me/games` folgen mit M3a.
 

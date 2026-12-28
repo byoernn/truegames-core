@@ -234,3 +234,17 @@ test('Kurzreaktionen: höchstens eine pro 1,5 s und Gerät', async () => {
   await env.send(env.room, host, { t: 'react', seat: 0, id: 8 });
   assert.equal(env.last(host, 'error').code, 'invalid');
 });
+
+test('Programmierfehler im Plugin: Code an das Gerät, Ursache nur ins Protokoll', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const env = setup();
+  await created(env);
+  const host = env.connect();
+  await env.send(env.room, host, { t: 'hello', seatKeys: [hostKey], client: { plugin: '1.0.0' } });
+  await env.send(env.room, host, { t: 'start' });
+  env.room.plugin = { ...plugin, move: () => undefined.geheim };
+  await env.send(env.room, host, { t: 'move', seat: 0, move: { guess: 1 }, seq: 0 });
+  assert.equal(env.last(host, 'error').code, 'plugin_crashed');
+  assert.doesNotMatch(JSON.stringify(host.inbox), /geheim/);
+  assert.match(String(log.mock.calls[0].arguments[1]), /TypeError.*geheim/);
+});

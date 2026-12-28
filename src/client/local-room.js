@@ -122,6 +122,7 @@ export class LocalRoom {
 
   #apply(action) {
     const out = apply(this.plugin, this.match, action);
+    if (out.error === 'plugin_crashed') console.error('plugin_crashed', out.cause);
     if (out.error) { this.events.emit('error', { code: out.error }); return out.error; }
     const before = this.match;
     this.match = out.match;

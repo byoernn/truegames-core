@@ -32,8 +32,9 @@ export function validatePlugin(p) {
   return true;
 }
 
-function code(e) {
-  return e instanceof PluginError ? e.code : e?.code || 'invalid_move';
+/** Eine Ausnahme mit Text in code ist eine Ablehnung. Alles andere ist ein Programmierfehler und behält seine Ursache. */
+function failure(e) {
+  return typeof e?.code === 'string' && e.code ? { error: e.code } : { error: 'plugin_crashed', cause: e };
 }
 
 /**
@@ -105,7 +106,12 @@ function step(plugin, match, entry, index) {
  * - { type: 'move', seat, move, seq? }  seq muss, wenn angegeben, dem aktuellen Stand entsprechen
  * - { type: 'resign', seat }
  * - { type: 'undo', own: [seat], mode: 'local' | 'online' }
- * Liefert { match, events } oder { error }.
+ * Sichert zu: match bleibt unverändert, der neue Stand hat seq + 1. Wirft nie wegen des Plugins.
+ * Scheitert: 'game_over', 'bad_seat', 'stale_seq', 'not_your_turn', 'unsupported', 'undo_not_allowed', 'invalid_move',
+ *   'replay_failed:…' oder ein eigener Code des Plugins. 'plugin_crashed' ist ein Programmierfehler im Plugin:
+ *   Der Aufrufer protokolliert cause und sendet es nie an andere Geräte.
+ * Wirkung: keine.
+ * @returns {{ match: object, events: object[], error?: undefined } | { error: string, cause?: unknown }}
  */
 export function apply(plugin, match, action) {
   try {
@@ -133,7 +139,7 @@ export function apply(plugin, match, action) {
     };
     return { match: next, events: out.events || [] };
   } catch (e) {
-    return { error: code(e) };
+    return failure(e);
   }
 }
 

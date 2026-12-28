@@ -388,6 +388,7 @@ export class RoomLogic {
   async #apply(action, all) {
     const before = this.match;
     const out = apply(this.plugin, this.match, action);
+    if (out.error === 'plugin_crashed') console.error('plugin_crashed', out.cause?.stack || out.cause);
     if (out.error) return out.error;
     this.match = out.match;
     const now = this.now();

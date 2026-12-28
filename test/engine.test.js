@@ -76,3 +76,28 @@ test('Namensprüfung', () => {
   assert.equal(checkName('Jörg').name, 'Jörg');
   assert.equal(checkName('\u200b\u200b').error, 'bad_name');
 });
+
+test('apply: Programmierfehler im Plugin heißt plugin_crashed und behält die Ursache', () => {
+  const bug = () => undefined.wert;
+  const cases = [['move', { type: 'move', seat: 0, move: { guess: 1 } }], ['activeSeats', { type: 'move', seat: 0, move: { guess: 1 } }],
+    ['result', { type: 'move', seat: 0, move: { guess: 1 } }], ['removeSeat', { type: 'resign', seat: 0 }], ['undo', { type: 'undo', own: [0] }]];
+  const m = createMatch(plugin, { options: { max: 1000, undo: true }, seats: seats2, seed: 3 });
+  const before = structuredClone(m);
+  for (const [name, action] of cases) {
+    const out = apply({ ...plugin, [name]: bug }, m, action);
+    assert.equal(out.error, 'plugin_crashed', name);
+    assert.ok(out.cause instanceof TypeError, name);
+  }
+  assert.deepEqual(m, before);
+});
+
+test('apply: Ausnahme mit Code bleibt eine Ablehnung, ohne brauchbaren Code ist sie ein Programmierfehler', () => {
+  const m = createMatch(plugin, { options: { max: 1000 }, seats: seats2, seed: 3 });
+  const thrown = (e) => apply({ ...plugin, move() { throw e; } }, m, { type: 'move', seat: 0, move: {} });
+  assert.deepEqual(thrown(Object.assign(new Error('x'), { code: 'zu_hoch' })), { error: 'zu_hoch' });
+  assert.deepEqual(thrown(new PluginError('eigener')), { error: 'eigener' });
+  for (const e of [new Error('x'), Object.assign(new Error('x'), { code: '' }), Object.assign(new Error('x'), { code: 25 }), null, undefined, 'text']) {
+    assert.deepEqual(thrown(e), { error: 'plugin_crashed', cause: e });
+  }
+  assert.deepEqual(apply(plugin, m, { type: 'move', seat: 0, move: { guess: -1 } }), { error: 'invalid_move' });
+});

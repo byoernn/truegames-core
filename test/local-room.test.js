@@ -49,6 +49,18 @@ test('Einladen-Sitz legt eine Online-Partie an (POST /api/v1/games)', async () =
   assert.throws(() => LocalRoom.create(plugin, { options: {}, seats: [{ kind: 'here', name: 'A' }, { kind: 'invite' }] }), /invite_needs_remote/);
 });
 
+test('Programmierfehler im Plugin: Code an das Spiel, Ursache ins Protokoll', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const broken = { ...plugin, move: () => undefined.wert };
+  const room = await createCore({ plugin: broken, ...fast }).createRoom({ options: { max: 1000 }, seats: [{ kind: 'here', name: 'A' }, { kind: 'here', name: 'B' }] });
+  const codes = [];
+  room.on('error', (e) => codes.push(e));
+  assert.equal(room.move(0, { guess: 1 }), 'plugin_crashed');
+  assert.deepEqual(codes, [{ code: 'plugin_crashed' }]);
+  assert.ok(log.mock.calls[0].arguments[1] instanceof TypeError);
+  room.close();
+});
+
 test('Speichern und Wiederherstellen, Revanche', async () => {
   const core = createCore({ plugin, ...fast });
   const room = await core.createRoom({ options: { max: 1000 }, seats: [{ kind: 'here', name: 'A' }, { kind: 'here', name: 'B' }], seed: 11 });
