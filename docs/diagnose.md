@@ -28,7 +28,7 @@ TrueGames-App ────POST /v1/logs─────────────�
 Cloud-Session ──Workers Observability API (Token)────────────────────────────┘
 ```
 
-- **`truegames-diag`** ist ein eigener kleiner Worker unter `https://truegames-diag.byoernn.workers.dev`. Er nimmt OTLP/HTTP JSON an (`POST /v1/logs`) und schreibt jeden LogRecord als eine JSON-Zeile in Workers Logs. Nur dieser Worker speichert Diagnose-Einträge. Workers Logs nutzen auch `truegames-id` und Käsekästchen, aber nur für Fehler des Servers (docs/betrieb.md).
+- **`truegames-diag`** ist ein eigener kleiner Worker unter `https://truegames-diag.byoernn.workers.dev`. Er nimmt OTLP/HTTP JSON an (`POST /v1/logs`) und schreibt jeden LogRecord als eine JSON-Zeile in Workers Logs. Nur dieser Worker speichert Diagnose-Einträge. Workers Logs nutzen auch `truegames-id`, Käsekästchen und Seelenriss, aber nur für Fehler des Servers (docs/betrieb.md).
 - **Spiele** senden an `/api/v1/diag` beim eigenen Worker. Der Kern leitet die Anfrage per Service Binding an `truegames-diag` weiter. So bleibt der Browser auf der eigenen Origin, und die Worker der Spiele brauchen kein eigenes Logging.
 - **Die App** hat keine eigene Origin. Sie sendet direkt an `truegames-diag`.
 - **Cloud-Sessions** lesen die Einträge über die Workers Observability REST API (`POST /accounts/{id}/workers/observability/telemetry/query`) und filtern nach der Lauf-ID.

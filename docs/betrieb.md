@@ -78,7 +78,7 @@ invocation_logs = false
 
 Cloudflare ergänzt zu jeder Zeile selbst die aufgerufene Adresse mit Pfad. Darin kann der Partie-Code stehen. Die IP-Adresse steht nicht darin (geprüft am 28.12.2026 an `truegames-id`). Der Datenschutztext des Spiels muss das nennen, bevor du Workers Logs einschaltest.
 
-Lesen wie bei `truegames-id`, mit dem Namen des Spiels als `$metadata.service`. Eingeschaltet ist es bei Käsekästchen ab 0.15.3.
+Lesen wie bei `truegames-id`, mit dem Namen des Spiels als `$metadata.service`. Eingeschaltet ist es bei Käsekästchen ab 0.15.3 und bei Seelenriss ab 0.2.2.
 
 ## Diagnose-Collector truegames-diag
 
