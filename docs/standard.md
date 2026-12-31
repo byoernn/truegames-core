@@ -21,7 +21,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | Seelenriss | 0.2.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ 3 | ✓ | ✓ |
 | Gewächshaus 7 | 0.9.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Stack & Siege | 1.5.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ 4 | ✓ | – 5 |
-| Clocksmith | 0.12.0 | 0.14.4 | ✓ | ✓ | ✓ | ✓ | ✓ 9 | ✓ |
+| Clocksmith | 0.13.0 | 0.14.4 | ✓ | ✓ | ✓ | ✓ | ✓ 9 | ✓ |
 | Driftholm | 1.0.0 | 0.14.2 | ✓ 6 | ✓ | – | 7 | ✗ | – 5 |
 
 1. Polimetris sichert den Spielstand als eine Datei. Laden ersetzt den ganzen Stand.
