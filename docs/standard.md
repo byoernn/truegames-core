@@ -21,7 +21,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 | Seelenriss | 0.2.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ 3 | ✓ | ✓ |
 | Gewächshaus 7 | 0.9.2 | 0.14.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Stack & Siege | 1.5.1 | 0.14.0, Kopie | ✓ | ✓ | ✓ | ✓ 4 | ✓ | – 5 |
-| Clocksmith | 0.13.0 | 0.14.4 | ✓ | ✓ | ✓ | ✓ | ✓ 9 | ✓ |
+| Clocksmith | 1.0.0 | 0.14.4 | ✓ | ✓ | ✓ | ✓ | ✓ 9 | ✓ |
 | Driftholm | 1.0.0 | 0.14.2 | ✓ 6 | ✓ | – | 7 | ✗ | – 5 |
 
 1. Polimetris sichert den Spielstand als eine Datei. Laden ersetzt den ganzen Stand.
@@ -32,7 +32,7 @@ Zeichen: ✓ erfüllt · ✗ fehlt · – nicht nötig · Zahl: Anmerkung unter 
 6. Driftholm steht nicht im Katalog. Die Diagnose lässt sich nur als Datei speichern: Das Secret `TG_SALT` fehlt im Worker.
 7. Nicht geprüft.
 8. Nur Datei-Export, kein Versand. Der Dienstname fehlt in `truegames-diag`.
-9. Stand vom 31.12.2026. Clocksmith steht seitdem als Beta im Katalog. Der Test in der App auf einem echten Gerät steht noch aus.
+9. Stand vom 31.12.2026. Clocksmith steht im Katalog, seit 1.0.0 nicht mehr als Beta. Der Test in der App auf einem echten Gerät steht noch aus.
 
 ## 2. Repo und Release
 
