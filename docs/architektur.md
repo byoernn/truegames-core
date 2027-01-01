@@ -668,6 +668,39 @@ const f = await openFile({ accept: '.json,application/json', as: 'text' });
 - Die App setzt kein Zeitlimit. Der Kern wartet höchstens 10 Minuten und gibt dann `'sent'` zurück, damit kein Promise ewig offen bleibt.
 - `diag.exportFile()` nutzt ab apiVersion 2 `saveFile`. In apiVersion 1 gehen die Einträge wie bisher als `diag` an die App.
 
+**Kopf einer Spielstand-Datei (Empfehlung für neue Spiele, E31):**
+
+Das Spiel bestimmt den Inhalt seiner Datei. Der Kern speichert und öffnet sie, er liest und prüft sie nicht. Ein gemeinsames Schema für den Inhalt gibt es nicht, denn die Spiele sichern Verschiedenes: eine Partie, mehrere Speicherplätze oder eine Welt mit Charakteren.
+
+Neue Spiele mit einer JSON-Datei legen nur diesen Kopf um ihren Inhalt:
+
+```json
+{
+  "app": "gezeiten",
+  "format": 1,
+  "version": "0.5.3",
+  "savedAt": "2027-01-01T12:00:00Z",
+  "data": {}
+}
+```
+
+| Feld | Bedeutung |
+| --- | --- |
+| `app` | Kennung des Spiels, gleich der `id` im Katalog |
+| `format` | Ganze Zahl ab 1. Das Spiel erhöht sie, wenn ältere Versionen die Datei nicht mehr lesen können. |
+| `version` | Version des Spiels, nur zur Anzeige und Fehlersuche |
+| `savedAt` | Zeitpunkt in UTC nach ISO 8601, nur zur Anzeige |
+| `data` | Inhalt, den allein das Spiel festlegt |
+
+So liest das Spiel die Datei:
+
+1. Prüfe `app`. Eine Datei eines anderen Spiels lehnt das Spiel ab.
+2. Prüfe `format`, bevor du `data` liest. Bei einer höheren Zahl meldet das Spiel: Die Datei stammt aus einer neueren Version.
+3. Prüfe `data` vollständig. Eine beschädigte Datei ändert den vorhandenen Stand nicht.
+4. Frage nach, bevor du einen vorhandenen Stand ersetzt. Ob das Spiel ersetzt oder zusammenführt, entscheidet es selbst.
+
+Bestehende Spiele behalten ihr Format. Eine Umstellung bringt Spielenden nichts, und das Spiel müsste alte Dateien trotzdem weiter lesen.
+
 ### 8.10 Spielstände und Updates
 
 Ein Update des Spiels löscht den `localStorage` nicht. Zwei Dinge können trotzdem verloren gehen: eine laufende Partie, wenn sich die Regeln ändern, und gespeicherte Daten, wenn sich ihr Format ändert (E24).
@@ -795,6 +828,7 @@ Prüfung im Browser-Test: Öffne nacheinander mehrere Ansichten und gehe jedes M
 | E29 | 26.12.2026 | Die Navigation kennt nur Ansichten und Fenster. Ob „Zurück“ zum Beispiel eine Partie pausiert, entscheidet die Ansicht im Spiel (Kapitel 8.12) | Wunsch des Inhabers: Der Kern ist in erster Linie kein Spiele-Kern, eine App muss kein Spiel sein | Pausieren als feste Regel im Kern |
 | E30 | 28.12.2026 | Die Schreibregeln stehen nur noch im Skill `schreibregeln-de` (Plugin `doku`). `docs/schreibregeln.md` verweist darauf und nennt die Zusätze für TrueGames. Ergänzt E14 | Eine führende Fassung, die auch Plain Language nach ISO 24495-1 abdeckt | Kopie der Regeln in diesem Repo: muss bei jeder Änderung nachgezogen werden |
 | E23 | 22.12.2026 | Dateien speichern und öffnen über `saveFile` und `openFile` im Kern; in der App über `window.TrueGames` (apiVersion 2) und die Dateiauswahl der WebView (Kapitel 8.9) | Wunsch des Inhabers: einheitlich im Kern. Blob-Downloads gehen in der Android-WebView nicht | Lösung pro Spiel; `addJavascriptInterface` |
+| E31 | 01.01.2027 | Den Inhalt einer Spielstand-Datei bestimmt das Spiel. Für neue Spiele empfiehlt die Doku nur einen kleinen Kopf, ohne Code im Kern (Kapitel 8.9) | Entscheidung des Inhabers: Laden und Speichern sind unabhängig vom Inhalt. Die Inhalte der Spiele sind zu verschieden | Gemeinsames Schema für den Inhalt; Prüfung des Kopfs im Kern; bestehende Spiele umstellen |
 
 ## 10. Qualitätsanforderungen
 
